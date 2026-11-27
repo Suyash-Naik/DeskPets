@@ -7,11 +7,15 @@ DeskPets has no settings window. Some things are remembered automatically, and e
 
 ## What is remembered
 
-DeskPets saves a small file when you finish a drag and when you quit:
+DeskPets saves a small file, `settings.json`, when you finish a drag and when you quit. Where it lives depends on your system:
 
-```
-%APPDATA%\LC-pet-stat\settings.json
-```
+| System | Location |
+| --- | --- |
+| Windows | `%APPDATA%\LC-pet-stat\settings.json` |
+| macOS | `~/Library/Application Support/LC-pet-stat/settings.json` |
+| Linux | `~/.config/LC-pet-stat/settings.json` (or `$XDG_CONFIG_HOME/LC-pet-stat/`) |
+
+Setting the environment variable `LC_PET_STAT_CONFIG_DIR` to a folder makes DeskPets use that folder instead, on any system.
 
 It holds the pets' position and screen, whether click-through, always-on-top, and the pinned card are on, whether the pets are shown, and the **render scale**. Most of these are set from the tray, so you rarely need to touch the file.
 
@@ -29,7 +33,7 @@ Thresholds, timings, and intervals are constants in `src/config.py`. Change one 
 | `BAND_CPU_HIGH` | 80 / 70 % | CPU above this makes the pets jump. |
 | `BAND_RAM_HIGH` | 85 / 80 % | RAM above this makes the pets jump. |
 | `BAND_SWAP_HIGH` | 30 / 22 % | Swap above this makes them grumpy. |
-| `BAND_TEMP_HIGH` | 80 / 75 °C | GPU temperature above this makes them grumpy. |
+| `BAND_TEMP_HIGH` | 80 / 75 °C | Temperature above this makes them grumpy: the NVIDIA GPU's, and on Linux also the CPU's. |
 | `IDLE_DOZY_S`, `IDLE_DEEP_SLEEP_S` | 60 s, 900 s | How long without input before dozing, then deep sleep. |
 | `MIN_STATE_DWELL_MS` | 4000 ms | The minimum time in a state before it changes. |
 | `POLL_INTERVAL_MS` | 1500 ms | How often system readings are taken. |

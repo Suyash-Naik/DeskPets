@@ -9,13 +9,19 @@ DeskPets works today, and this is where I want to take it. There are no dates, b
 
 A one-click Windows installer, so you don't need Python or pixi to try it. It is on the [Download](download.qmd) page, and [How it works](/internals/how-it-works.qmd#building-the-app) describes how it is built.
 
+## Done: macOS and Linux
+
+Layla and Chico now run on macOS (Apple Silicon and Intel) and Linux, from the same code as the Windows app. Each system has its own small piece of platform code for click-through, idle time, and keeping the pets visible, and everything else is shared. A ready-made build for each is on the [Download](download.qmd) page, and [One app, three systems](/internals/how-it-works.qmd#one-app-three-systems) explains how it fits together. Some of my friends with cats use these systems, which was reason enough.
+
 ## Next: making it solid
 
-- **Sign the installer,** so Windows SmartScreen stops warning about it. This needs a published release first, so it comes after this one.
-- **Try it on more machines.** So far it has run on my development machine and one clean virtual machine.
+- **Sign the Windows installer,** so SmartScreen stops warning about it. The macOS app stays unnotarized: an Apple Developer membership isn't worth it for a free side project, and running from source is always an option.
+- **Try it on more machines,** especially more Macs and more Linux desktops, which vary a lot.
+- **Tune the thresholds per system.** macOS reports memory and swap differently from Windows.
 - **Check the things a short test can't show:** long-running sessions, sleep and resume, and multiple monitors.
 - **Tune the thresholds on real workloads.** The defaults are tuned to one machine, and the swap limit is still a guess.
-- **Support more hardware.** A reliable CPU temperature on Windows, and GPUs that aren't NVIDIA.
+- **Support more hardware.** A reliable CPU temperature on Windows and macOS, and GPUs that aren't NVIDIA.
+- **Native Wayland on Linux,** without going through XWayland, once there is a sensible way for a desktop pet to place itself there.
 - **Fix the known art issues:** restore the jump's lift, and redraw the stroll so it can loop.
 - **Give the sad animation a real trigger.** Today it only plays from the tray menu.
 - **Sharper pixels** on displays scaled to 150%.
@@ -25,7 +31,6 @@ Most of these are the entries on [Known limitations](/project/known-limitations.
 ## Later 
 
 - **A chat window** where Layla and Chico connect to language models, with carefully scoped tools. It is a direction and not a feature yet. See [Agentic AI](about.qmd#agentic-ai) on the About page.
-- **Linux and macOS,** as time allows as some of my friends with cats use these. Their window handling needs dedicated platform work and is not a simple packaging change. But if interest is high, I can prioritize it.
 
 ## Suggest something
 

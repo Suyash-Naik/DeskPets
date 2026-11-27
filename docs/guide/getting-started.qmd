@@ -3,23 +3,36 @@ title: "Getting started"
 subtitle: "From zero to two cats on your desktop"
 ---
 
-DeskPets runs on **Windows**. The easiest way is the installer on the [Download](/project/download.qmd) page: run it, then start DeskPets from the Start Menu. If you'd rather run it from source, use [pixi](https://pixi.sh), which sets up the right Python and libraries for you.
+DeskPets runs on **Windows, macOS, and Linux**. The easiest way is the ready-made build for your system on the [Download](/project/download.qmd) page. If you'd rather run it from source, use [pixi](https://pixi.sh), which sets up the right Python and libraries for you on all three.
 
 ## Run it from source
 
+Install pixi first ([pixi.sh](https://pixi.sh) has a one-line installer for each system), then:
+
+::: {.panel-tabset}
+## Windows
 ```powershell
 git clone https://github.com/Suyash-Naik/DeskPets.git
 cd DeskPets
 pixi run -e pets pets
 ```
+## macOS and Linux
+```bash
+git clone https://github.com/Suyash-Naik/DeskPets.git
+cd DeskPets
+pixi run -e pets pets
+```
+:::
 
 The first run downloads the dependencies, which takes a minute. Then Layla and Chico appear on your desktop. Hover over them to see the stats card.
+
+On Linux, the [Download](/project/download.qmd#linux) page lists what your desktop needs (a compositor for transparency, and a tray, which stock GNOME needs an extension for). The same applies when running from source.
 
 ## Good to know
 
 - **Move them** by dragging. They remember where you left them.
-- **Control them** from the tray icon: show or hide, always-on-top, click-through, and a Pomodoro timer.
-- **Click-through mode** makes the pets ignore your mouse. If you ever lose them, double-click the tray icon to bring them back and turn it off.
+- **Control them** from the tray icon (the menu bar icon on macOS): show or hide, always-on-top, click-through, and a Pomodoro timer.
+- **Click-through mode** makes the pets ignore your mouse. If you ever lose them, open the tray menu and untick *Click-through*. On Windows, and on Linux trays that pass double-clicks through, double-clicking the tray icon also brings them back and turns it off.
 - **Quit** from the tray menu.
 
 Next: see what each animation means on [Pets and states](pets-and-states.qmd). Command-line options such as `--demo` are under [Configuration](configuration.qmd#command-line-flags).

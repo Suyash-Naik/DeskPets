@@ -16,7 +16,7 @@ Move the mouse away and the card fades out after a moment. **Click a pet** to pi
 
 ## The tray icon
 
-Right-click the tray icon for the menu:
+The tray icon is where the controls live: in the notification area on Windows, in the **menu bar** at the top right on macOS, and in your desktop's system tray on Linux. Right-click it on Windows and Linux, or click it on macOS, for the menu:
 
 | Item | What it does |
 | --- | --- |
@@ -29,8 +29,12 @@ Right-click the tray icon for the menu:
 | **Reset position** | Bring the pets back to their default spot. |
 | **Quit** | Close DeskPets. |
 
-**Double-click the tray icon** if you ever lose the pets. It shows them, raises them above other windows, and turns click-through off.
+**If you ever lose the pets,** open the menu, tick *Show pet* and untick *Click-through*. On Windows, and on Linux trays that pass double-clicks through, **double-clicking the tray icon** does all of that in one go: it shows the pets, raises them above other windows, and turns click-through off. The macOS menu bar has no double-click, so use the menu there.
+
+On Linux, a desktop without a tray (stock GNOME, until you add the AppIndicator extension) keeps click-through switched off, since there would be no way to turn it back off.
 
 ## Moving the pets
 
 Drag a pet to move it. The drag only starts on the cat itself, not on the transparent space around it, so you can still click what is behind it. They remember where you left them, per screen.
+
+On macOS the pets stay with you when you switch apps, move between desktops (Spaces), or open a full-screen app.

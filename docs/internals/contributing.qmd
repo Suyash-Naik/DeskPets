@@ -7,22 +7,27 @@ DeskPets is a personal project, but changes are welcome. If you are unsure wheth
 
 ## Set up
 
-DeskPets runs on Windows, and everything goes through [pixi](https://pixi.sh). Don't use bare `python` or `pip`.
+You can work on DeskPets from Windows, macOS, or Linux. Everything goes through [pixi](https://pixi.sh), and the same commands work on all three. Don't use bare `python` or `pip`.
 
-```powershell
+```bash
 pixi run -e pets pets             # run the app
 pixi run -e dev test              # full test suite (about a minute)
 pixi run -e dev test -m "not slow"  # quick subset while editing
 pixi run check                    # frame QA over every art sequence
 ```
 
-There are three pixi environments, split on purpose: `pets` for the runtime, `dev` for the tests, and the default one for the art tools. Dont add unnecessary runtime dependencies.
+On a Linux machine without a desktop session (a server or a container), run the tests under a virtual display: `xvfb-run -a pixi run -e dev test`.
+
+The main pixi environments are split on purpose: `pets` for the runtime, `dev` for the tests, `build` for packaging, and the default one for the art tools. The lockfile covers Windows, macOS (Apple Silicon and Intel), and Linux. After changing `pixi.toml`, run `pixi lock` so every system re-solves. Don't add unnecessary runtime dependencies, and if a dependency is only for one system, put it in a target table (as pyobjc is for macOS) and mirror it into `dev` and `build`. A test checks this.
+
+Every pull request runs the quick test subset on Windows, macOS (both chips), and Linux in GitHub Actions. A change has to pass on all four.
 
 ## Ground rules
 
 - **Thresholds, intervals, and timings live in `src/config.py` or the atlas JSON,** never inline in the UI code.
 - **Telemetry stays on its worker thread.** Don't touch widgets or call `psutil` from anywhere else.
-- **Windows-specific calls stay in `src/core/platform/windows.py`.**
+- **System-specific code stays in `src/core/platform/`** (`windows.py`, `macos.py`, `linux.py`). Nothing else may import `ctypes` or the macOS bindings, or check `sys.platform`. A test enforces this. If a widget needs something system-specific, add a hook to the platform seam with a do-nothing default, rather than an `if` in the widget.
+- **A test that can't run on some system is skipped with a reason, never deleted.** The gates live in `tests/_env.py`.
 - **Input detection stays idle-time only.** Don't add a keyboard hook.
 - **Art revisions are additive.** New art goes in a new `revision-NN/` folder, and nothing is overwritten.
 
