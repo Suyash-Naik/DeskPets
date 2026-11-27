@@ -9,7 +9,8 @@ samples** instead of skipping -- `Metrics(gpu=GpuSample(...))` exercises the GPU
 machine with no GPU at all, which is both more portable and more deterministic than asking the
 real driver. Skips are reserved for the three things that genuinely cannot be faked:
 
-1. a real Win32 ``HWND`` and ``user32`` (``WS_EX_TRANSPARENT``, ``GetLastInputInfo``),
+1. a real native window for the running OS's backend (Win32 ``HWND`` + ``user32`` today;
+   ``NSWindow`` on macOS and an X11 window on Linux as those ports land),
 2. the Windows notification area (``QSystemTrayIcon.isSystemTrayAvailable()``),
 3. the sprite atlas being on disk.
 
@@ -31,13 +32,31 @@ from src import config
 # --- platform ------------------------------------------------------------------------------
 
 IS_WINDOWS: bool = sys.platform == "win32"
+IS_MACOS: bool = sys.platform == "darwin"
+IS_LINUX: bool = sys.platform.startswith("linux")
 
-#: Windows is the only implemented platform seam (`src/core/platform/windows.py`); macOS and
-#: Linux are structurally seamed but unimplemented, so their backend is `NullBackend`. Tests
-#: that assert a real ex-style bit, or a working `get_idle_seconds`, are Windows-only.
+#: The backend name `src.core.platform.backend_name()` should report on this OS once its port
+#: lands (docs/CROSS-PLATFORM-PLAN.md). Until then macOS/Linux report "null" with a reason.
+EXPECTED_BACKEND: str = ("windows" if IS_WINDOWS else "macos" if IS_MACOS
+                         else "linux" if IS_LINUX else "null")
+
+#: Tests that assert a real ex-style bit, or a working `get_idle_seconds`, need the Windows
+#: backend (`src/core/platform/windows.py`).
 requires_windows = pytest.mark.skipif(
     not IS_WINDOWS,
     reason=f"needs the Win32 platform backend; sys.platform is {sys.platform!r}",
+)
+
+#: Same idea for the macOS backend (pyobjc against a real NSWindow).
+requires_macos = pytest.mark.skipif(
+    not IS_MACOS,
+    reason=f"needs the macOS platform backend; sys.platform is {sys.platform!r}",
+)
+
+#: Same idea for the Linux backend (X11/XWayland session, Xvfb in CI).
+requires_linux = pytest.mark.skipif(
+    not IS_LINUX,
+    reason=f"needs the Linux platform backend; sys.platform is {sys.platform!r}",
 )
 
 
