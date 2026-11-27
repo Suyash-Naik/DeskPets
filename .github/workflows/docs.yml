@@ -34,8 +34,8 @@ concurrency:
 
 jobs:
   build:
-    # Windows, not Linux: pixi.toml targets win-64 only, so pixi.lock has nothing to install
-    # on a Linux runner.
+    # Windows is historical: pixi.lock now covers linux-64 too, so this could move to
+    # ubuntu-latest once someone confirms Quarto renders the site identically there.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
