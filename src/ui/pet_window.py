@@ -497,6 +497,17 @@ class PetWindow(QWidget):
         log.debug("re-applying native state (handle=%#x, click_through=%s)",
                   handle, self._click_through)
 
+        if platform.click_through_strategy() == "native":
+            self._reapply_native_click_through()
+        # "qt-flag": WindowTransparentForInput lives in _flag_overrides, so setWindowFlags
+        # already re-created the window with it -- nothing native to restore.
+        # "none": nothing to restore either.
+
+        # After click-through, every time: a recreated native window has lost these too.
+        platform.prepare_window(self)
+
+    def _reapply_native_click_through(self) -> None:
+        """Put the backend's click-through bit back on the current handle. GUI thread only."""
         ok = platform.set_click_through(self, self._click_through)
         if self._click_through and not ok:
             # The window was recreated and we could not put the bit back. Reality wins: drop
@@ -523,7 +534,23 @@ class PetWindow(QWidget):
             # OS is about to stop delivering, leaving _dragging latched on forever.
             self._cancel_drag()
 
-        ok = platform.set_click_through(self, enabled)
+        if platform.click_through_strategy() == "qt-flag":
+            # Linux: Qt itself makes the window input-transparent (xcb: an empty input shape).
+            # Routed through the single flag-mutation path so it survives every later
+            # recreation, then verified against the flags Qt actually holds.
+            flag = Qt.WindowType.WindowTransparentForInput
+            if not enabled:
+                # Measured: on a top-level, Qt 6 re-adds WindowTransparentForInput during
+                # setWindowFlags while WA_TransparentForMouseEvents is still set, so the
+                # attribute has to go first or the flag cannot be cleared.
+                self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
+            self.set_flag_override(flag, enabled)
+            ok = bool(int(self.windowFlags()) & int(flag)) == enabled
+            if enabled and not ok:
+                # Never leave a half-applied override behind to resurface on the next recreate.
+                self.set_flag_override(flag, False)
+        else:
+            ok = platform.set_click_through(self, enabled)
 
         # Qt-side attribute, set alongside the native call. To be explicit: this attribute is
         # NOT what makes pass-through work. It only affects Qt's *internal* event routing --
