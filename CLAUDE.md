@@ -4,7 +4,8 @@ Guidance for Claude Code when working in this repository.
 
 ## Project
 
-**LC-pet-stat** — a lightweight, frameless, always-on-top Windows desktop companion in Python.
+**LC-pet-stat** — a lightweight, frameless, always-on-top desktop companion in Python. Ships on
+Windows today; the macOS and Linux ports are in progress (`docs/CROSS-PLATFORM-PLAN.md`).
 Two cat pets, **Layla** and **Chico**, sit on the desktop and react to live system load
 (CPU / RAM / swap / GPU / temperature / user idle time) through state-driven sprite animations.
 Hovering them shows a semi-transparent stats card.
@@ -12,58 +13,81 @@ Hovering them shows a semi-transparent stats card.
 Spec history: `docs/BuildPlan.md` (original sketch, now superseded in places),
 `docs/PHASE1-CONTRACT.md` (**authoritative interface contract** the modules were built against),
 `docs/PHASE1-LOG.md` (what was built, what broke, what was measured), `docs/index.md`
-(personal write-up), `tests/README.md` (test suite, regression index).
+(personal write-up), `tests/README.md` (test suite, regression index),
+`docs/CROSS-PLATFORM-PLAN.md` (**the executable plan for the macOS/Linux port**: work packages
+WP0–WP8, design decisions, acceptance checklist).
 
-## Current state — Phase 1 implemented, Phase 2 not started
+## Current state — Phase 1 implemented, cross-platform port in progress, Phase 2 not started
 
 **Phase 1 is built and runnable.** `src/` holds ~6,800 lines; `tests/` holds ~4,800 lines.
 Art production and atlas packing are finished: the atlas is in `assets/`.
 
-Verified on 2026-10-26 (not just claimed):
+**v0.1.1 is released** as a Windows installer (`DeskPets-Setup-0.1.1.exe`, unsigned) on GitHub
+Releases, with a docs site at suyashnaik.com/DeskPets. See *Packaging and release* and *Next goals*.
+
+**Cross-platform port: groundwork done (Group A of the plan), backends not built.** The lockfile
+solves for `win-64`, `osx-arm64`, `osx-64` and `linux-64`; the platform seam has the hooks the
+macOS and Linux backends need (see *Platform seam*); a CI matrix runs the fast suite on all four.
+On macOS and Linux the app still runs on `NullBackend` (no click-through, no idle-driven sleep
+rows) until WP5 (macOS) and WP7 (Linux) land. Nothing beyond that has been run on a Mac or Linux box.
+
+Verified on Windows, 2026-11-27 (after the groundwork):
 
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 62 s) | **222 passed, 1 skipped** (the skip is a tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **257 passed, 1 skipped** (the skip is a tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
 the moderate gate is `BAND_CPU_MODERATE = (20, 14)`) and `RAM_HIGH = 55` (only turns the **card's
 RAM meter** red; the real RAM state gate is `BAND_RAM_HIGH = (85, 80)`, asserted separately).
 
-The repo **is** `git init`-ed (32 commits, `main`). The `--demo` flag is committed.
+The repo **is** `git init`-ed (`main`). The `--demo` flag is committed.
 
 ## Tech stack
 
 | Concern | Choice |
 | --- | --- |
 | Language | Python 3.14 (`>=3.14.7,<3.15`, pinned in `pixi.toml`) |
-| GUI | PyQt6 `>=6.8.1,<7` — frameless, `WA_TranslucentBackground`, always-on-top, `Qt.Tool`, click-through via `WS_EX_TRANSPARENT` |
+| GUI | PyQt6 `>=6.8.1,<7` — frameless, `WA_TranslucentBackground`, always-on-top, `Qt.Tool`, click-through via the platform seam |
 | Metrics | `psutil >=7.0.0` (CPU/RAM/swap/disk/battery), `nvidia-ml-py >=13.610.43` (NVIDIA GPU load/VRAM/temp) |
-| Windows APIs | `ctypes` only, confined to `src/core/platform/windows.py` (`GetLastInputInfo`, ex-style get/set) |
+| Platform APIs | Confined to `src/core/platform/`. **Built:** Windows `ctypes` (`GetLastInputInfo`, ex-style get/set). **Planned:** macOS `pyobjc-framework-cocoa`/`-quartz` (WP5, already in the lock); Linux Qt `WindowTransparentForInput` + X11/DBus idle (WP7) |
 | Sprites | Atlas PNG decoded and sliced with Qt's own `QImage` — **Pillow is not a runtime dependency** |
 | Frame QA | `tools/frame_qa.py` (checks) + `tools/frame_qa.ipynb` (napari review) |
-| Tests | pytest `>=9.1.1`, `pytest.ini`, marker `slow` / `windows` |
-| Env | pixi + `pixi.toml`, `win-64` only |
+| Tests | pytest `>=9.1.1`, `pytest.ini`, markers `slow` / `windows` / `macos` / `linux` |
+| CI | `.github/workflows/tests.yml`: fast suite + `--validate` on Windows, macOS arm64, macOS x86_64 (`macos-15-intel`), Linux (Xvfb) |
+| Env | pixi + `pixi.toml`, platforms `win-64`, `osx-arm64`, `osx-64`, `linux-64` |
 
-PyObjC / macOS hooks from `BuildPlan.md` are **out of scope**.
+Distribution decision for macOS: **no Apple Developer account, no notarization.** macOS users run
+from source via pixi or use an ad-hoc-signed, unnotarized `.app` (plan WP6).
 
 ## Environment
 
-**Windows only.** macOS/Linux are not supported or tested; the platform seam exists so they can
-be added later (see *Platform seam*). Environment manager is [pixi](https://pixi.sh) via
-`pixi.toml` — not venv, bare pip, conda, or `pyproject.toml`. `pixi.lock` is committed.
+| OS | Status |
+| --- | --- |
+| Windows 10/11 x64 | **Supported**, released (v0.1.1) |
+| macOS arm64 / x86_64 | Envs install and CI runs the tests; backend **not built** (WP5–WP6) |
+| Linux x86_64 (X11, Wayland via XWayland) | Envs install and CI runs the tests; backend **not built** (WP7–WP8) |
 
-Three environments, split on purpose (`no-default-feature = true` on `pets` and `dev` is
-load-bearing — without it pixi folds napari/Jupyter/Pillow into both):
+Environment manager is [pixi](https://pixi.sh) via `pixi.toml` — not venv, bare pip, conda, or
+`pyproject.toml`. `pixi.lock` is committed and solves for all four platforms (`pixi lock` from any
+OS re-solves them all; CI uses `locked: true`, so a stale lock fails the build).
+
+Four environments, split on purpose (`no-default-feature = true` on `pets`, `dev` and `build` is
+load-bearing — without it pixi folds napari/Jupyter/Pillow into them):
 
 | Environment | Holds | Purpose |
 | --- | --- | --- |
 | `pets` | python, pyqt6, psutil, nvidia-ml-py | lean runtime (no numpy: it was only used for content bounds, removed to shrink the installer) |
 | `dev` | the `pets` pins **mirrored** + pytest | test suite; `test_packaging.py` fails if the pins drift |
+| `build` | the `pets` pins + nuitka | freezes the app and builds the installer (`build-exe`, `build-installer`) |
 | default | napari, jupyterlab, ipywidgets, pillow, numpy, pyqt6 | art pipeline; the app never touches it |
 
-`pets` and `dev` share one `solve-group`, so tests run against the versions the app ships.
+`pets`, `dev` and `build` share one `solve-group`, so tests run against the versions the app ships.
+OS-only runtime deps go in target tables (`[feature.pets.target.osx.dependencies]`: pyobjc) and
+are **mirrored** into `dev` and `build` like the flat pins; `test_packaging.py` checks the target
+tables too and that pyobjc is never declared outside an `osx` target.
 
 Commands:
 
@@ -76,7 +100,10 @@ pixi run -e pets pets --demo [SECONDS]         # cycle every available animation
 pixi run -e pets python -m src.core.sprite_loader -v   # per-frame atlas report
 pixi run -e dev test                           # full suite (~60 s)
 pixi run -e dev test -m "not slow"             # fast subset (~6 s) — use while editing
-pixi run -e dev test -m "not windows"          # skip tests needing a real HWND
+pixi run -e dev test -m "not windows"          # skip tests needing a real HWND (also: macos, linux)
+pixi lock                                      # re-solve all four platforms after editing pixi.toml
+pixi run -e build build-exe                    # Nuitka freeze -> dist/deskpets.dist/ (needs MSVC build tools)
+pixi run -e build build-installer              # freeze + Inno Setup -> dist/DeskPets-Setup-<version>.exe
 pixi run check                                 # frame QA over every art sequence (exit 1 = blocked)
 pixi run check <Sequence> [--json] [-v]
 pixi run qa                                    # frame QA notebook in JupyterLab
@@ -84,6 +111,10 @@ pixi run qa                                    # frame QA notebook in JupyterLab
 
 **Do not run project code through bare `python` or `pip`.** `python` on PATH is a pixi global
 env and `pip` targets a separate CPython 3.10; neither is the project env. Always `pixi run`.
+
+`QT_QPA_PLATFORM`: if set by the user it always wins. Otherwise `main.py` asks the backend
+(`platform.preferred_qt_platform()`) before creating `QApplication`; the Linux backend will
+answer `xcb` on a Wayland session (WP7). Tests on a headless Linux box need `xvfb-run`.
 
 ## What is implemented in `src/`
 
@@ -96,13 +127,14 @@ src/
     animator.py           drift-compensated per-frame QTimer player
     state_machine.py      metrics -> state: ladder, Schmitt bands, dwell, overrides, flourishes
     telemetry.py          worker-thread metrics sampling + 250 ms input sub-sampler
-    platform/             OS seam: base.py (ABC + NullBackend), windows.py (ctypes), __init__.py
+    platform/             OS seam: base.py (ABC + NullBackend + hooks), windows.py (ctypes), __init__.py
+                          (macos.py / linux.py: planned, WP5 / WP7)
   ui/
     _overlay.py           shared frameless/translucent/on-top flag recipe
     pet_window.py         overlay window, alpha-aware drag, click-through, position persistence
     stats_card.py         hover/pinned card, hand-painted shadow, glyph painters (1,212 lines)
     tray.py               QSystemTrayIcon + menu, async install with retry
-tests/                    13 modules, see tests/README.md
+tests/                    14 modules, see tests/README.md
 tools/frame_qa.py         art QA gate
 ```
 
@@ -141,17 +173,26 @@ tools/frame_qa.py         art QA gate
   sub-sampler on the same thread emits a latched `input_activity_changed(bool)` (enter at ≥ 75 %
   of a 1 s window, 2.2 s idle grace), measured against `QElapsedTimer`, not nominal ticks.
   `stop()` is `quit()` + `wait()`; measured 2–15 ms, second call a no-op.
-- **Input detection is non-invasive by design.** `GetLastInputInfo` only. No keyboard hook,
-  `GetAsyncKeyState` polling, or Raw Input. Do not add any.
+- **Input detection is non-invasive by design.** System idle-time queries only:
+  `GetLastInputInfo` on Windows (planned: `CGEventSourceSecondsSinceLastEventType` on macOS,
+  XScreenSaver / DBus idle monitors on Linux). No keyboard hook, `GetAsyncKeyState` polling, Raw
+  Input, macOS event taps, or anything needing an Accessibility/Input Monitoring permission. Do
+  not add any.
 - **Pet window.** 192×208 (the atlas frame box, read from JSON). Direct `paintEvent` (no
   `QLabel` margins), try/except net around paint. `set_flag_override()` is the **only** way
-  to change window flags and re-applies native state after the HWND is recreated.
+  to change window flags and re-applies native state after the HWND is recreated
+  (`_apply_native_state`: click-through for the `native` strategy, then `platform.prepare_window`).
   Left-drag with click-vs-drag split by `startDragDistance()`; drag starts only on an opaque
   pixel; click pins the card and plays a greeting; drag greets on drop. Position persists per
   screen and is clamped/revalidated on monitor changes. Optional integer render scale.
-- **Click-through.** `WS_EX_TRANSPARENT` via the Windows backend, only enabled when a tray icon
-  exists, so there is always a way back. `WA_TransparentForMouseEvents` alone does not work
-  across processes.
+- **Click-through.** Only enabled when a tray icon exists, so there is always a way back. Who does
+  the work is `platform.click_through_strategy()`: `native` (Windows: `WS_EX_TRANSPARENT` with
+  OS read-back; macOS planned: `NSWindow.ignoresMouseEvents`), `qt-flag` (Linux, planned:
+  `PetWindow` sets `Qt.WindowType.WindowTransparentForInput` through `set_flag_override`), or
+  `none`. Measured on Qt 6: on a top-level, `WA_TransparentForMouseEvents` makes Qt re-add
+  `WindowTransparentForInput` on every `setWindowFlags`, so the `qt-flag` path clears the attribute
+  **before** clearing the flag. The `qt-flag` path is simulated on every OS by
+  `test_pet_window.py`.
 - **Stats card.** CPU and RAM always; GPU, VRAM, temperature, battery, disk rows appear only if
   the hardware provides them (structurally absent GPU omits the row; a failed sample keeps a
   greyed one). Per-state title/subtitle/accent/glyph from `config.STATE_PRESENTATION`
@@ -164,8 +205,9 @@ tools/frame_qa.py         art QA gate
   Reset position; Quit. Double-click is the "give me my pet back" gesture: shows the pet if hidden,
   raises it, and turns click-through off. Single left-click is ignored. Installed asynchronously with a 2 s retry; icon
   built from the idle sprite with a drawn fallback.
-- **Settings.** `%APPDATA%\LC-pet-stat\settings.json` (override with
-  `$LC_PET_STAT_CONFIG_DIR`). Atomic write with read-back verification, tolerant parse, unknown
+- **Settings.** `<config_base>/LC-pet-stat/settings.json`, where `platform.config_base()` is
+  `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
+  `~/.config` elsewhere (override the whole directory with `$LC_PET_STAT_CONFIG_DIR`). Atomic write with read-back verification, tolerant parse, unknown
   keys ignored, never deletes a bad file. Saved on drag-finish and on quit.
 - **Pomodoro.** Play/stop button (stop square while running; clicking cancels, there is no pause) in the stats-card header (left of the state glyph) and a tray
   "Start/Stop Pomodoro" item. `core/pomodoro.py` (`PomodoroTimer`, monotonic deadline, 1 s display
@@ -176,10 +218,18 @@ tools/frame_qa.py         art QA gate
   same state, so a click's 1.5 s greeting cannot cut the 5 min short.
 - **`--demo`.** Cycles every available state through the poke override, each held for
   `DEMO_HOLD_MS` (4 s) or the given seconds (minimum 500 ms).
-- **Platform seam.** No file outside `core/platform/` may contain `ctypes`, `sys.platform`, or
-  `win32`; no file outside `telemetry.py` may call `psutil`; no file in `src/` may hard-code
-  sprite geometry (`192`, `208`, `8`, `9`, `74`). `NullBackend` degrades non-Windows runs with
-  a single warning.
+- **Platform seam.** No file outside `core/platform/` may import `ctypes`, `winsound`, `winreg`,
+  `msvcrt`, `objc`, `AppKit`, `Foundation`, `Quartz`, or the stdlib `platform` module, or read
+  `sys.platform` / `os.name`; no file outside `telemetry.py` may import `psutil`. **Enforced** by
+  `tests/test_seam_boundary.py` (AST walk). No file in `src/` may hard-code sprite geometry
+  (`192`, `208`, `8`, `9`, `74`). `NullBackend` degrades an unported OS with a single warning.
+  Package-level API (callers never see a backend object): `supports_click_through`,
+  `unsupported_reason`, `native_handle`, `set_click_through`, `set_always_on_top`,
+  `get_idle_seconds`, `play_ping`, plus the port hooks `click_through_strategy`,
+  `preferred_qt_platform` (before `QApplication`), `prepare_app` (once, after it),
+  `prepare_window` (after every show / flag change / screen change of the pet, and every show of
+  the card), `config_base`. Every wrapper never raises; base-class defaults are no-ops, so
+  Windows behaviour is unchanged. `default_config_base()` is a pure helper tested for every OS.
 
 ### State and trigger summary (as implemented)
 
@@ -261,10 +311,40 @@ Live version: `pixi run check`. Last recorded in `AGENTS.md` (2026-09-14):
 12. **Not tested:** visual appearance, multi-monitor, real sustained load, long-running
     behaviour, sleep/resume, `working-together` end-to-end latency. Slow-test timing tolerances were derived from
     measurements on one machine.
-13. **macOS/Linux** structurally seamed, unimplemented. Wayland needs `wlr-layer-shell`.
+13. **macOS/Linux backends not built** (plan WP5–WP8). Groundwork is in: envs, seam hooks, CI.
+    Native Wayland is out of scope (no global window positioning); Linux will run through
+    XWayland. GNOME needs the AppIndicator extension for a tray, and without a tray click-through
+    stays off by design.
 14. **Historical scripts** under `assets/codex/scripts/` reference old paths — inspect before
     rerunning; they do not safely rebuild the current atlas.
 15. `Segoe UI Variable Text` is not installed on the dev box; the card is judged on `Segoe UI`.
+
+## Packaging and release
+
+- `packaging/`: `build_exe.py` (Nuitka, strict exclusions, atlas JSON+PNG only), `build_installer.py`,
+  `DeskPets.iss` (Inno Setup: per-user, Start Menu, uninstaller, opt-in autostart, "launch now"
+  unticked), `deskpets.py` (launcher), `DeskPets.ico`, `VM-TESTING.md` (Hyper-V test guide).
+- **Frozen paths:** use `config.app_root()` / `resource_path()` (exe directory when frozen), never
+  the working directory. The version lives in `src/__init__.py` and `pixi.toml` (a test keeps them equal).
+- **No numpy at runtime.** Sprite content bounds are pure Python (`sprite_loader._content_rect`).
+- Settings stay in `%APPDATA%\LC-pet-stat`; the installer never deletes them.
+- The installer is **unsigned** (SmartScreen warns). Builds are not reproducible: hash the exact
+  file you upload. Releases are a tag on `main` plus the installer and `SHA256SUMS.txt`.
+- Squash-merged branches must not be reused: make a fresh branch from `main` for each PR.
+- Details and measurements: `docs/internals/how-it-works.qmd` (Building the app).
+
+## Next goals (in order)
+
+1. **Minor fixes:** code signing (SignPath Foundation, after the first release), a 256 px size in
+   `DeskPets.ico`, a tag-triggered release workflow, and feedback from other people's machines.
+   A second-instance guard was considered and **deliberately not added**; revisit only if people
+   report double pets.
+2. **macOS, then Linux port.** Follow `docs/CROSS-PLATFORM-PLAN.md` in order: Group A
+   (groundwork, done) → Group B (macOS backend, calibration, unsigned `.app`) → Group C (Linux
+   backend, verification, tarball) → Group D (v0.2.0 release). No Apple Developer account:
+   macOS ships unnotarized and from source. Do not describe a backend as built until its manual
+   checklist (plan §7) has passed on real hardware (Apple Silicon Mac, Intel Mac, Linux desktop).
+3. **Phase 2** (below).
 
 ## Phase 2 (not implemented)
 
@@ -295,7 +375,10 @@ real parser, assert it matches (`config.save_settings` does this).
 ## Working conventions
 
 - Run everything through `pixi run`; never `pip install` into global interpreters.
-- Windows only; no macOS/Linux branches unless asked.
+- OS-specific code lives only in `src/core/platform/` (enforced by `test_seam_boundary.py`). If a
+  widget needs OS behaviour, add a seam hook with a no-op default instead of branching.
+- Every change must keep the four-OS CI matrix green; a test that cannot run on some OS gets a
+  `skipif` with a reason (`tests/_env.py`), never a deletion.
 - Thresholds, intervals and timings live in `config.py` / the atlas JSON, never inline in widgets.
 - Telemetry and I/O stay on the worker thread; **never touch widgets or call psutil across
   threads**. Signals are `snake_case`; modules start with `from __future__ import annotations`;
