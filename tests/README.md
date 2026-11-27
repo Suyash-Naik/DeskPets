@@ -9,13 +9,21 @@ Every test that guards a specific historical bug says so in its docstring — wh
 ## Running it
 
 ```powershell
-pixi run test                       # everything: 222 tests, ~60 s
-pixi run test -m "not slow"         # the fast subset: 187 tests, ~5 s. Use this while editing.
+pixi run test                       # everything: 258 tests, ~60 s
+pixi run test -m "not slow"         # the fast subset: 223 tests, ~6 s. Use this while editing.
 pixi run test tests/test_state_machine.py          # one module
 pixi run test -k hysteresis                        # one test, by name fragment
 pixi run test -v                                   # names rather than dots
 pixi run test -m "not windows"                     # skip everything needing a real HWND
+xvfb-run -a pixi run -e dev test                   # Linux without a desktop session
 ```
+
+### CI
+
+`.github/workflows/tests.yml` runs `--validate` and the fast subset on Windows, macOS arm64,
+macOS x86_64 and Linux (under Xvfb, so Qt uses the real xcb plugin) on every push and PR that
+touches code, tests or the environment. The `slow` tests are not run there: their tolerances
+come from one machine and shared runners are noisy. Run the full suite locally before a release.
 
 `pixi run test` runs in the **`dev`** environment, which is `pets` plus pytest. Running
 `pytest` some other way (a global install, the `default` art-QA environment) may work but is
@@ -51,17 +59,22 @@ against:
 ## What the environment has to provide
 
 All of it lives in **`tests/_env.py`**. Read that file rather than hunting for `skipif`
-decorators. In short, three things are gated:
+decorators. In short, these things are gated:
 
 | Gate | Why it cannot be faked |
 | --- | --- |
 | `requires_windows` / `pytest.mark.windows` | a real Win32 `HWND`, `user32`, `WS_EX_TRANSPARENT`, `GetLastInputInfo` |
-| `skip_without_tray()` | the Windows notification area (`QSystemTrayIcon.isSystemTrayAvailable()`) |
+| `requires_macos` / `pytest.mark.macos` | a real `NSWindow` through pyobjc, Quartz idle time (no tests yet; WP5) |
+| `requires_linux` / `pytest.mark.linux` | an X11/XWayland session or Xvfb (no tests yet; WP7) |
+| `skip_without_tray()` | a system notification area (`QSystemTrayIcon.isSystemTrayAvailable()`) |
 | `requires_atlas` | `assets/layla-and-chico-pet-spritesheet.{json,png}` on disk |
 
-Everything gated **skips with a reason; nothing fails.** The platform seam exists so macOS and
-Linux can be ported later, and a suite that went red there would be telling a future porter
-they had broken something they have not written yet.
+`_env.EXPECTED_BACKEND` is the backend name each OS should report once its port lands;
+until then macOS and Linux report `null` with a reason, and the tests accept either.
+
+Everything gated **skips with a reason; nothing fails.** A suite that went red on an OS whose
+backend is still being written would be telling the porter they had broken something they have
+not written yet.
 
 Explicitly **not** assumed, even though the development machine has all four:
 
@@ -112,13 +125,13 @@ sprite. Those were judged from rendered PNGs by eye during development and there
 automated substitute. `PHASE1-LOG.md`'s "Known gaps" 8, 9 and 10 are all in this category and
 all still open.
 
-**macOS and Linux.** `src/core/platform/` is structurally seamed for them and completely
-unimplemented, so the only thing tested is that a non-Windows run gets `NullBackend` and
-degrades rather than crashing. Nothing exercises `NSWindow.setIgnoresMouseEvents_` or X11's
-`XFixesSetWindowShapeRegion`, because neither exists yet. Note for whoever ports it: Wayland
-has no protocol for a normal client to position its own surface or stay on top, which breaks
-the pet's core interaction — that port needs `wlr-layer-shell`, not a translation of the X11
-path.
+**macOS and Linux backends.** The groundwork is tested on every OS: the seam's new hooks and
+their never-raise wrappers, `default_config_base()` for all three conventions, the Linux
+`qt-flag` click-through path in `PetWindow` (simulated by forcing the strategy), and
+`prepare_window` re-running after every native-window recreation. The backends themselves do not
+exist yet (`docs/CROSS-PLATFORM-PLAN.md` WP5/WP7), so on macOS and Linux CI the app runs on
+`NullBackend` and the click-through tests skip. Native Wayland is out of scope: a normal client
+cannot position its own surface, so Linux will run through XWayland.
 
 **Multi-monitor behaviour.** `virtual_bounds()`, `clamp_to_desktop()` and `is_position_valid()`
 are tested against whatever screens the running machine happens to have, and the
@@ -162,9 +175,10 @@ tests/
   test_animator.py       frame timing, drift, non-loop hold, pause/resume
   test_telemetry.py      shutdown, poll cadence, threading model, degradation
   test_state_machine.py  the rule ladder, hysteresis, dwell, flourishes  (the largest module)
-  test_platform.py       the OS seam; the Windows half is marked and skippable
+  test_platform.py       the OS seam and its port hooks; the Windows half is marked and skippable
+  test_seam_boundary.py  no OS-specific imports or sys.platform/os.name outside src/core/platform/
   test_overlay.py        the shared frameless/translucent/on-top flag recipe
-  test_pet_window.py     geometry, rendering, click vs drag, native click-through state
+  test_pet_window.py     geometry, rendering, click vs drag, click-through (native + qt-flag)
   test_stats_card.py     row-set policy, copy degradation, anchoring, visibility
   test_tray.py           the menu telling the truth; icon construction
   test_integration.py    the real PetApp: wiring, greeting, --validate
@@ -183,6 +197,7 @@ and the later work on flourishes, the stroll and optional rows.
 | --- | --- |
 | `QImage(bytes, …)` use-after-free + missing `bytesPerLine` | `test_sprite_loader.py::test_regression_frames_are_valid_qt_owned_pixmaps` |
 | Pillow creeping back into the runtime path | `test_sprite_loader.py::test_regression_pillow_is_not_a_runtime_dependency`, `test_packaging.py::test_regression_runtime_environments_exclude_the_art_qa_stack` |
+| `qt-flag` click-through could not be turned off: Qt 6 re-adds `WindowTransparentForInput` while `WA_TransparentForMouseEvents` is set | `test_pet_window.py::test_qt_flag_click_through_goes_through_the_flag_override_path` |
 | `Qt.WindowType.SubWindow` on a top-level (and the masked-comparison trap) | `test_overlay.py::test_regression_the_window_type_is_tool_not_subwindow` |
 | `QLabel` + `QVBoxLayout` 9 px margins → a 210×226 window | `test_pet_window.py::test_regression_the_window_is_exactly_the_atlas_frame_box` |
 | `while True` telemetry thread that never exits | `test_telemetry.py::test_regression_stop_completes_well_inside_its_budget`, `…::test_regression_a_second_stop_is_a_no_op` |
