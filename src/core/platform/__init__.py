@@ -17,9 +17,16 @@ from __future__ import annotations
 
 import logging
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .base import NullBackend, PlatformBackend, WindowHandle
+from .base import (
+    CLICK_THROUGH_STRATEGIES,
+    NullBackend,
+    PlatformBackend,
+    WindowHandle,
+    default_config_base,
+)
 
 if TYPE_CHECKING:
     # Type-checking only. This package must stay importable with no QApplication -- and, on a
@@ -41,6 +48,13 @@ __all__ = [
     "set_always_on_top",
     "get_idle_seconds",
     "play_ping",
+    "click_through_strategy",
+    "preferred_qt_platform",
+    "prepare_app",
+    "prepare_window",
+    "config_base",
+    "default_config_base",
+    "CLICK_THROUGH_STRATEGIES",
 ]
 
 
@@ -57,9 +71,11 @@ def _select_backend() -> PlatformBackend:
             return NullBackend(f"Windows backend failed to load: {exc}")
         return WindowsBackend()
 
+    # darwin -> macos.py and linux -> linux.py land here (docs/CROSS-PLATFORM-PLAN.md WP5/WP7),
+    # each behind the same import-failure fallback as Windows.
     return NullBackend(
         f"click-through and idle detection are not implemented for sys.platform="
-        f"{sys.platform!r} (Phase 1 targets Windows only; see base.py for the porting notes)")
+        f"{sys.platform!r} yet (see docs/CROSS-PLATFORM-PLAN.md)")
 
 
 _BACKEND: PlatformBackend = _select_backend()
@@ -155,3 +171,54 @@ def get_idle_seconds() -> float | None:
     worker thread** -- which is the only caller, once per poll. Never raises.
     """
     return _BACKEND.get_idle_seconds()
+
+
+def click_through_strategy() -> str:
+    """``"native"``, ``"qt-flag"`` or ``"none"``: who performs click-through. Any thread.
+
+    An unknown value from a misbehaving backend reads as ``"none"`` -- refusing click-through is
+    always safe, claiming it is not.
+    """
+    strategy = getattr(_BACKEND, "click_through_strategy", "none")
+    return strategy if strategy in CLICK_THROUGH_STRATEGIES else "none"
+
+
+def preferred_qt_platform() -> str | None:
+    """``QT_QPA_PLATFORM`` to use if the user set none. Call before ``QApplication``. Never raises."""
+    try:
+        return _BACKEND.preferred_qt_platform()
+    except Exception:  # noqa: BLE001
+        log.exception("preferred_qt_platform failed")
+        return None
+
+
+def prepare_app() -> None:
+    """One-time native process setup, after ``QApplication`` exists. Never raises. GUI thread."""
+    try:
+        _BACKEND.prepare_app()
+    except Exception:  # noqa: BLE001
+        log.exception("prepare_app failed")
+
+
+def prepare_window(widget: QWidget) -> bool:
+    """Native tweaks for ``widget``'s current native window. Idempotent. Never raises.
+
+    ``False`` if there is no native handle yet or the backend refused. **GUI thread only.**
+    """
+    handle = native_handle(widget)
+    if not handle:
+        return False
+    try:
+        return bool(_BACKEND.prepare_window(handle))
+    except Exception:  # noqa: BLE001
+        log.exception("prepare_window failed")
+        return False
+
+
+def config_base() -> Path:
+    """Per-user config root for this OS (the app appends its folder). Any thread. Never raises."""
+    try:
+        return _BACKEND.config_base()
+    except Exception:  # noqa: BLE001
+        log.exception("config_base failed; using the generic default")
+        return default_config_base(sys.platform, {}, Path.home())
