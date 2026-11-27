@@ -456,7 +456,13 @@ CARD_TITLE_PX: Final[int] = 15       # DemiBold
 CARD_SUBTITLE_PX: Final[int] = 13
 CARD_LABEL_PX: Final[int] = 12
 CARD_VALUE_PX: Final[int] = 12       # DemiBold, tabular figures
-CARD_FONT_FAMILIES: Final[tuple[str, ...]] = ("Segoe UI Variable Text", "Segoe UI", "Inter")
+#: First installed family wins. Windows faces first (unchanged resolution there), then the macOS
+#: system UI font, then common Linux desktop defaults.
+CARD_FONT_FAMILIES: Final[tuple[str, ...]] = (
+    "Segoe UI Variable Text", "Segoe UI", "Inter",
+    ".AppleSystemUIFont", "Helvetica Neue",
+    "Cantarell", "Noto Sans", "DejaVu Sans",
+)
 
 CARD_SECTION_GAP: Final[int] = 10
 CARD_ROW_HEIGHT: Final[int] = 18
@@ -543,12 +549,11 @@ def config_dir() -> Path:
     override = os.environ.get(CONFIG_DIR_ENV)
     if override:
         return Path(override)
-    if os.name == "nt":
-        base = os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")
-        return Path(base) / APP_NAME
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(xdg) if xdg else (Path.home() / ".config")
-    return base / APP_NAME
+    # Imported here, not at module level: the OS decision lives behind the platform seam, and a
+    # lazy import keeps `config` importable without selecting a backend (headless tooling).
+    from .core import platform as platform_seam
+
+    return platform_seam.config_base() / APP_NAME
 
 
 def settings_path() -> Path:
