@@ -15,6 +15,20 @@ Two capabilities are behind the seam today:
     Seconds since the last *user* input anywhere on the desktop -- not just in our window,
     which is what Qt could tell us. Drives the ``waiting-dozy`` / ``waiting-deep-sleep`` rows.
 
+Lifecycle hooks added for the macOS/Linux port (docs/CROSS-PLATFORM-PLAN.md section 5), all
+with do-nothing defaults so the Windows behaviour is unchanged:
+
+``click_through_strategy``
+    ``"native"`` (the backend flips an OS bit itself), ``"qt-flag"`` (``PetWindow`` sets Qt's
+    ``WindowTransparentForInput`` through ``set_flag_override``; the backend only says so), or
+    ``"none"``.
+
+``preferred_qt_platform`` / ``prepare_app`` / ``prepare_window``
+    Before ``QApplication``, once after it, and after every (re)creation of a native window.
+
+``config_base``
+    The per-user directory settings live under.
+
 Failure policy, uniformly: **no method here ever raises.** An OS that cannot do a thing, or
 an OS call that fails, is reported as ``False`` / ``None`` plus a log line. A desktop toy must
 degrade quietly; a pet that cannot become click-through is a missing feature, not a crash.
@@ -23,9 +37,36 @@ degrade quietly; a pet that cannot become click-through is a missing feature, no
 from __future__ import annotations
 
 import logging
+import os
+import sys
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from pathlib import Path
 
 log = logging.getLogger(__name__)
+
+#: Values ``PlatformBackend.click_through_strategy`` may take.
+CLICK_THROUGH_STRATEGIES: frozenset[str] = frozenset({"native", "qt-flag", "none"})
+
+
+def default_config_base(system: str, environ: Mapping[str, str], home: Path) -> Path:
+    """The OS-conventional per-user config root (the app appends its own folder name).
+
+    Pure -- every input is a parameter -- so all three branches are testable on any OS.
+
+    * ``win32``: ``%APPDATA%`` (Roaming), falling back to ``~/AppData/Roaming``.
+    * ``darwin``: ``~/Library/Application Support``.
+    * anything else: ``$XDG_CONFIG_HOME``, falling back to ``~/.config``.
+
+    Any thread.
+    """
+    if system == "win32":
+        appdata = environ.get("APPDATA")
+        return Path(appdata) if appdata else home / "AppData" / "Roaming"
+    if system == "darwin":
+        return home / "Library" / "Application Support"
+    xdg = environ.get("XDG_CONFIG_HOME")
+    return Path(xdg) if xdg else home / ".config"
 
 
 #: A native window handle as Qt hands it to us: ``int(QWidget.winId())``.
@@ -50,6 +91,12 @@ class PlatformBackend(ABC):
 
     #: Short identifier for logs and the tray tooltip. Matches the module name.
     name: str = "unknown"
+
+    #: How click-through is achieved; one of ``CLICK_THROUGH_STRATEGIES``. ``"native"`` means
+    #: ``set_click_through`` does the work. ``"qt-flag"`` means ``PetWindow`` toggles
+    #: ``Qt.WindowType.WindowTransparentForInput`` itself (Linux: Qt's xcb plugin turns that
+    #: into an empty X input shape), so this package never needs a Qt import.
+    click_through_strategy: str = "native"
 
     @abstractmethod
     def supports_click_through(self) -> bool:
@@ -109,6 +156,36 @@ class PlatformBackend(ABC):
         """
         return ""
 
+    def preferred_qt_platform(self) -> str | None:
+        """A ``QT_QPA_PLATFORM`` value to use when the user has not set one, or ``None``.
+
+        Read by ``main.py`` **before** ``QApplication`` exists (Linux: ``"xcb"`` on a Wayland
+        session, because native Wayland gives a client no global window position). Any thread.
+        """
+        return None
+
+    def prepare_app(self) -> None:
+        """One-time process setup, after ``QApplication`` exists and before any window.
+
+        Default: nothing. (macOS: accessory activation policy, so there is no Dock icon.)
+        Never raises. **GUI thread only.**
+        """
+        return None
+
+    def prepare_window(self, handle: WindowHandle) -> bool:
+        """Native tweaks for a freshly (re)created overlay window. Default: nothing, ``True``.
+
+        Called after every show, flag change and screen change, because each of those can
+        recreate the native window and drop whatever was set on the old one. Must therefore be
+        idempotent. (macOS: stay visible across Spaces and when the app deactivates.)
+        Never raises. **GUI thread only.**
+        """
+        return True
+
+    def config_base(self) -> Path:
+        """Per-user config root; the app appends its own folder. Any thread. Never raises."""
+        return default_config_base(sys.platform, os.environ, Path.home())
+
 
 class NullBackend(PlatformBackend):
     """The do-nothing backend: every unsupported OS, and every failed backend import.
@@ -119,6 +196,7 @@ class NullBackend(PlatformBackend):
     """
 
     name = "null"
+    click_through_strategy = "none"
 
     def __init__(self, reason: str = "") -> None:
         self._reason = reason or "click-through is not supported on this platform"
