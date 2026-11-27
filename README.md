@@ -1,6 +1,6 @@
 # LC-pet-stat — Layla & Chico
 
-A frameless, always-on-top desktop pet for Windows. Two cats sit on your desktop and react to
+A frameless, always-on-top desktop pet for Windows, macOS and Linux. Two cats sit on your desktop and react to
 live system load through state-driven sprite animations. Hover them for a translucent stats
 card; drag them anywhere; steer them from the tray.
 
@@ -32,22 +32,25 @@ state instead of flickering at a threshold boundary.
 Idle isn't static: every five minutes the pet plays a weighted random flourish (a roll, a busy
 play, a wave) so a quiet desktop still has some life in it.
 
-**Input-activity detection is deliberately non-invasive.** It uses `GetLastInputInfo`, the same
-Win32 call screensavers use, to read the timestamp of the most recent keyboard or mouse event.
-There is no keyboard hook, `GetAsyncKeyState` polling, raw input capture, or record of what the
-user typed. The application only knows that some input occurred.
+**Input-activity detection is deliberately non-invasive.** It only asks the system how long it
+has been idle, the same question screensavers ask: `GetLastInputInfo` on Windows,
+`CGEventSourceSecondsSinceLastEventType` on macOS, and XScreenSaver or the desktop's idle monitor
+on Linux. There is no keyboard hook, event tap, raw input capture, or record of what the user
+typed, and nothing on macOS needs an Accessibility or Input Monitoring permission. The
+application only knows that some input occurred.
 
 ## Features
 
 - **Frameless translucent overlay** — `FramelessWindowHint` + `WA_TranslucentBackground` +
-  `WindowStaysOnTopHint`, with `Qt.Tool` so it stays out of the taskbar and Alt-Tab.
+  `WindowStaysOnTopHint`, with `Qt.Tool` so it stays out of the taskbar and Alt-Tab. On macOS it
+  has no Dock icon and stays visible on every Space and over full-screen apps.
 - **Drag to move** — left-click drag, with click-vs-drag separated by the platform's own
   `startDragDistance()`. Position persists across restarts, per screen.
 - **Hover stats card** — a semi-transparent panel showing CPU and RAM, with GPU, temperature
   and battery information when the hardware provides it. Click the pet to pin it open.
 - **Click-through mode** — the pet becomes decorative and clicks pass to whatever is beneath it
-  (`WS_EX_TRANSPARENT`). Only ever enabled when the tray icon exists, so there is always a way
-  back out.
+  (`WS_EX_TRANSPARENT` on Windows, `ignoresMouseEvents` on macOS, an empty X11 input shape on
+  Linux). Only ever enabled when the tray icon exists, so there is always a way back out.
 - **System tray** — toggle click-through, pet visibility, always-on-top and the stats card;
   reset position; poke the pets into any state; quit.
 - **Alpha-aware dragging** — a drag can begin only on an opaque sprite pixel, so the pets cannot
@@ -55,43 +58,54 @@ user typed. The application only knows that some input occurred.
 
 ## Requirements
 
-- Windows 10 or 11
-- [pixi](https://pixi.sh)
+- Windows 10 or 11, macOS (Apple Silicon or Intel), or Linux x86_64 with a graphical desktop
+- [pixi](https://pixi.sh) to run from source, or a ready-made build from
+  [Releases](https://github.com/Suyash-Naik/DeskPets/releases/latest): a Windows installer,
+  a macOS app per chip (ad-hoc signed, not notarized), and a Linux archive
 
-macOS and Linux are not supported yet. The platform-specific code sits behind a small seam
-(`src/core/platform/`) with a working null backend, so adding them is a contained job rather
-than a rewrite — but it hasn't been done or tested.
+All OS-specific code sits behind one small seam (`src/core/platform/`, one backend per system);
+everything else is shared. On Linux, a Wayland session runs through XWayland, transparency needs
+a compositing desktop, and stock GNOME needs the AppIndicator extension for the tray. Full
+install notes per system are on the [Download](https://suyashnaik.com/DeskPets/project/download.html)
+page.
 
 ## Running it
 
-```powershell
+The same commands work on Windows, macOS and Linux:
+
+```bash
 pixi install          # materialize the environment from pixi.lock
 pixi run -e pets pets # start the pets in the lean runtime environment
 ```
 
 Useful variants:
 
-```powershell
+```bash
 pixi run -e pets pets --validate   # check the sprite atlas and exit, no GUI
 pixi run -e pets pets --debug      # verbose logging
 ```
 
 ## Development
 
-```powershell
+```bash
 pixi run -e dev test                    # full suite (~60 s)
 pixi run -e dev test -m "not slow"      # fast subset, skips the wall-clock tests
+xvfb-run -a pixi run -e dev test        # Linux without a desktop session
 pixi run check                          # frame QA gate over every art sequence
 pixi run qa                             # frame QA notebook in JupyterLab
 ```
 
-There are three pixi environments, and the split is intentional:
+The pixi environments are split on purpose, and the lockfile covers Windows, macOS (arm64 and
+x86_64) and Linux:
 
 | Environment | Holds | Why |
 | --- | --- | --- |
-| `pets` | PyQt6, psutil, numpy, nvidia-ml-py | the deliberately lean runtime |
+| `pets` | PyQt6, psutil, nvidia-ml-py; pyobjc on macOS | the deliberately lean runtime |
 | `dev` | the above plus pytest | the test suite, kept out of the runtime surface |
+| `build` | the runtime plus Nuitka | freezing the app for each system |
 | default | napari, JupyterLab, Pillow | the art pipeline, which the app never touches |
+
+CI runs the fast suite on Windows, macOS (Apple Silicon and Intel) and Linux for every pull request.
 
 Notably **Pillow is not a runtime dependency**. The atlas is decoded and sliced with Qt's own
 `QImage`, which makes a whole class of buffer-lifetime bug unrepresentable rather than merely
@@ -108,7 +122,7 @@ src/
     animator.py         drift-free per-frame playback
     state_machine.py    the telemetry -> state ladder
     telemetry.py        worker-thread metrics sampling
-    platform/           OS-specific window tricks behind an abstract seam
+    platform/           OS-specific code behind one seam: windows.py, macos.py, linux.py
   ui/
     pet_window.py       the overlay window, drag, hit testing
     stats_card.py       the hover card
@@ -138,9 +152,10 @@ atlas.
 
 ## Status
 
-Phase 1 implements the Windows desktop pet, telemetry worker, state machine, animation player,
-stats card and tray controls. Known gaps and measured limitations are tracked in
-[`docs/PHASE1-LOG.md`](docs/PHASE1-LOG.md).
+Phase 1 implements the desktop pet, telemetry worker, state machine, animation player, stats card
+and tray controls, on Windows, macOS and Linux. Known gaps and measured limitations are tracked in
+[`docs/PHASE1-LOG.md`](docs/PHASE1-LOG.md); the cross-platform port is described in
+[`docs/CROSS-PLATFORM-PLAN.md`](docs/CROSS-PLATFORM-PLAN.md).
 
 The broader Phase 2 goal is to learn how desktop applications can work with agentic AI. A
 future version may add a small chat window that connects Layla and Chico to LLMs and carefully
