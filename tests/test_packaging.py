@@ -111,14 +111,61 @@ def test_the_solve_group_is_shared(manifest: dict) -> None:
     assert groups["pets"] == groups["dev"], groups
 
 
-def test_platforms_are_still_win_64_only(manifest: dict) -> None:
-    """Windows-only is a documented scope decision, not an oversight.
+#: Every OS the app targets (docs/CROSS-PLATFORM-PLAN.md). Intel macOS is listed separately
+#: from Apple Silicon because conda-forge builds them separately and either can fall behind.
+TARGET_PLATFORMS: list[str] = ["win-64", "osx-arm64", "osx-64", "linux-64"]
 
-    Adding osx-arm64/linux-64 forces the heavy default environment to re-solve for them too.
-    If this ever fails on purpose, the macOS/Linux coverage note in tests/README.md needs
-    revisiting at the same time.
+
+def test_platforms_cover_every_target(manifest: dict) -> None:
+    """The lockfile must solve for every OS the app ships on, or `pixi install` fails there.
+
+    Changing this list is a scope decision: the CI matrix in `.github/workflows/tests.yml` and
+    the platform notes in tests/README.md and CLAUDE.md change with it.
     """
-    assert manifest["workspace"]["platforms"] == ["win-64"]
+    assert manifest["workspace"]["platforms"] == TARGET_PLATFORMS
+
+
+def _target_tables(feature: dict) -> dict[str, dict[str, str]]:
+    """``{selector: dependencies}`` for every ``[feature.X.target.<selector>.dependencies]``."""
+    return {selector: dict(body.get("dependencies", {}))
+            for selector, body in feature.get("target", {}).items()
+            if body.get("dependencies")}
+
+
+def test_runtime_target_dependencies_are_mirrored(manifest: dict) -> None:
+    """OS-specific runtime pins (today: pyobjc on macOS) must be identical in pets, dev, build.
+
+    The flat-table mirror test above cannot see target tables. Without this, the macOS test
+    environment could drift from the one the app ships with, or the frozen build could miss a
+    binding the seam needs and silently fall back to `NullBackend`.
+    """
+    runtime = _target_tables(manifest["feature"]["pets"])
+    for name in ("dev", "build"):
+        mirrored = _target_tables(manifest["feature"][name])
+        for selector, deps in runtime.items():
+            other = mirrored.get(selector, {})
+            missing = {k: v for k, v in deps.items() if k not in other}
+            assert not missing, f"{name} target.{selector} is missing {missing}"
+            differing = {k: (v, other[k]) for k, v in deps.items() if other[k] != v}
+            assert not differing, f"{name} target.{selector} pins differ: {differing}"
+
+
+def test_pyobjc_is_only_declared_for_macos(manifest: dict) -> None:
+    """pyobjc has no builds outside macOS; declaring it anywhere else breaks the other solves."""
+    def offenders(deps: dict, where: str) -> list[str]:
+        return [f"{where}: {k}" for k in deps if k.lower().startswith("pyobjc")]
+
+    found = offenders(manifest.get("dependencies", {}), "default")
+    for name, feature in manifest["feature"].items():
+        found += offenders(feature.get("dependencies", {}), f"feature.{name}")
+        for selector, body in feature.get("target", {}).items():
+            if selector not in ("osx", "osx-64", "osx-arm64"):
+                found += offenders(body.get("dependencies", {}),
+                                   f"feature.{name}.target.{selector}")
+    assert not found, found
+    assert any(k.startswith("pyobjc")
+               for k in _target_tables(manifest["feature"]["pets"]).get("osx", {})), (
+        "the macOS platform backend needs pyobjc in [feature.pets.target.osx.dependencies]")
 
 
 def test_version_is_the_same_in_the_manifest_and_the_package(manifest: dict) -> None:

@@ -1,16 +1,25 @@
 ---
 title: "Download"
-subtitle: "Where to get DeskPets"
+subtitle: "Where to get DeskPets for Windows, macOS, and Linux"
 ---
 
-DeskPets for Windows comes as a normal installer. You don't need Python or anything else installed.
+DeskPets runs on **Windows, macOS, and Linux**. Every release on GitHub has a ready-made build for each, so you don't need Python installed. If you prefer, you can also [run it from source](#run-it-from-source) on any of them.
 
 ::: {.callout-tip}
 ## Get it
-**[Download the latest installer](https://github.com/Suyash-Naik/DeskPets/releases/latest)** from the GitHub releases page. Under *Assets*, pick `DeskPets-Setup-<version>.exe`.
+**[Open the latest release](https://github.com/Suyash-Naik/DeskPets/releases/latest)** on GitHub. Under *Assets*, pick the file for your system:
+
+| System | File |
+| --- | --- |
+| Windows 10 / 11 (64-bit) | `DeskPets-Setup-<version>.exe` |
+| macOS on Apple Silicon (M1 and later) | `DeskPets-<version>-macos-arm64.zip` |
+| macOS on Intel | `DeskPets-<version>-macos-x86_64.zip` |
+| Linux (64-bit) | `DeskPets-<version>-linux-x86_64.tar.gz` |
+
+Not sure which Mac you have? Open  → *About This Mac*: "Chip: Apple M…" means Apple Silicon, "Processor: Intel" means Intel.
 :::
 
-## Installing
+## Windows {#windows}
 
 1. Run `DeskPets-Setup-<version>.exe` and follow the steps. It installs for your user only, so it doesn't ask for administrator rights.
 2. Two options on the way, both off unless you tick them: starting DeskPets when you sign in to Windows, and launching it when the installer closes.
@@ -18,24 +27,77 @@ DeskPets for Windows comes as a normal installer. You don't need Python or anyth
 
 Your settings are kept in `%APPDATA%\LC-pet-stat`, and uninstalling leaves them alone, so reinstalling or upgrading keeps your pets where you left them.
 
-## Things you may notice
+**Windows SmartScreen may warn you.** The installer isn't code-signed yet, so Windows shows "Windows protected your PC" for new, unrecognised downloads. Choose *More info*, then *Run anyway*, if you trust the download.
 
-- **Windows SmartScreen may warn you.** The installer isn't code-signed yet, so Windows shows "Windows protected your PC" for new, unrecognised downloads. Choose *More info*, then *Run anyway*, if you trust the download. You can check it hasn't been altered by comparing its hash with the one on the release page:
+**The first start can be slow.** Right after installing, Windows scans the new files, and the pets can take a little while to appear. Later starts are quick. Starting it twice in the meantime gives you two pets.
 
-  ```powershell
-  Get-FileHash .\DeskPets-Setup-<version>.exe -Algorithm SHA256
-  ```
+## macOS {#macos}
 
-- **The first start can be slow.** Right after installing, Windows scans the new files, and the pets can take a little while to appear. Later starts are quick. Starting it twice in the meantime gives you two pets.
+1. Unzip `DeskPets-<version>-macos-<arch>.zip` and drag **DeskPets.app** into your *Applications* folder.
+2. Because DeskPets is not notarized by Apple (see below), macOS blocks the first launch. Allow it **once**, in either of these ways:
+   - Open DeskPets, dismiss the warning, then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the DeskPets message.
+   - Or, in Terminal:
+
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/DeskPets.app
+     ```
+3. Start DeskPets from *Applications* or Spotlight. There is no Dock icon: the pets live on your desktop and the controls are in the **menu bar** icon at the top right of the screen.
+
+To start DeskPets when you log in, add it under **System Settings → General → Login Items**. Your settings are kept in `~/Library/Application Support/LC-pet-stat`, and deleting the app leaves them alone.
+
+::: {.callout-note}
+## Why the extra step on macOS?
+Apple only lets apps open without a warning if the developer pays for an Apple Developer membership and sends every build to Apple for notarization. DeskPets is a free personal project and doesn't do that. The app is still signed (ad-hoc) so it runs on Apple Silicon, and you can check the download is unaltered with its hash (see [Checking a download](#checking-a-download)). If you'd rather not allow an unnotarized app at all, [run it from source](#run-it-from-source): then nothing is downloaded as an app and Gatekeeper never gets involved.
+:::
+
+DeskPets doesn't ask for any special permissions on macOS. It reads only how long the system has been idle, which needs no Accessibility or Input Monitoring access.
+
+## Linux {#linux}
+
+1. Extract the archive somewhere permanent, for example:
+
+   ```bash
+   mkdir -p ~/.local/opt
+   tar -xzf DeskPets-<version>-linux-x86_64.tar.gz -C ~/.local/opt
+   ```
+2. Run `DeskPets` from inside the extracted folder.
+3. To get a launcher entry, copy the included `deskpets.desktop` into `~/.local/share/applications/`. To start it at login, copy it into `~/.config/autostart/` as well. Edit the `Exec=` line if you extracted it somewhere other than `~/.local/opt`.
+
+Your settings are kept in `~/.config/LC-pet-stat` (or under `$XDG_CONFIG_HOME` if you set it).
+
+**What your desktop needs:**
+
+- **A compositing desktop**, so the pets' background is transparent. GNOME, KDE Plasma, Cinnamon, and most modern desktops are. Without a compositor the pets sit in a black box.
+- **A system tray.** KDE, Cinnamon, XFCE and most others have one. **Stock GNOME doesn't:** install the *AppIndicator and KStatusNotifierItem Support* extension (Ubuntu ships it already). Without a tray the pets still run, but click-through stays off, because the tray is how you turn it back off.
+- **Wayland or X11.** Both work. On a Wayland session DeskPets runs through XWayland, which every mainstream Wayland desktop includes, because plain Wayland doesn't let an app place its own window, and the pets need to stay where you put them.
+
+## Checking a download {#checking-a-download}
+
+Each release has a `SHA256SUMS.txt` listing the hash of every file. Compare it with yours:
+
+::: {.panel-tabset}
+## Windows
+```powershell
+Get-FileHash .\DeskPets-Setup-<version>.exe -Algorithm SHA256
+```
+## macOS
+```bash
+shasum -a 256 DeskPets-<version>-macos-arm64.zip
+```
+## Linux
+```bash
+sha256sum DeskPets-<version>-linux-x86_64.tar.gz
+```
+:::
 
 ## Requirements
 
-- **Windows.** macOS and Linux aren't supported.
-- **An NVIDIA GPU is optional.** Without one, DeskPets still runs, but the GPU rows and the GPU-temperature trigger for the grumpy animation aren't available. See [Known limitations](/project/known-limitations.qmd).
+- **Windows 10 or 11** (64-bit), **macOS** on Apple Silicon or Intel, or **Linux** x86_64 with a graphical desktop.
+- **An NVIDIA GPU is optional.** Without one, DeskPets still runs, but the GPU rows and the GPU-temperature trigger for the grumpy animation aren't available. Macs never have it. See [Known limitations](/project/known-limitations.qmd).
 
-## Run it from source
+## Run it from source {#run-it-from-source}
 
-If you'd rather run it from the code, use [pixi](https://pixi.sh), which sets up the right Python and libraries. [Getting started](/guide/getting-started.qmd) walks through it. How the installer is built is described in [How it works](/internals/how-it-works.qmd#building-the-app).
+On any of the three systems you can run DeskPets straight from the code with [pixi](https://pixi.sh), which sets up the right Python and libraries. [Getting started](/guide/getting-started.qmd) walks through it. How the builds are made is described in [How it works](/internals/how-it-works.qmd#building-the-app).
 
 ## Follow along
 

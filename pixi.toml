@@ -2,7 +2,7 @@
 authors = ["Suyash-Naik <suyashanaik@gmail.com>"]
 channels = ["conda-forge"]
 name = "LC-pet-stat"
-platforms = ["win-64"]
+platforms = ["win-64", "osx-arm64", "osx-64", "linux-64"]
 version = "0.1.1"
 
 # ---------------------------------------------------------------------------
@@ -36,6 +36,13 @@ pyqt6 = ">=6.8.1,<7"
 psutil = ">=7.0.0"
 nvidia-ml-py = ">=13.610.43,<14"
 
+# macOS only: the platform seam's Cocoa/Quartz bindings (src/core/platform/macos.py, WP5 of
+# docs/CROSS-PLATFORM-PLAN.md). Mirrored into `dev` and `build` like the pins above;
+# test_packaging.py checks the target tables too.
+[feature.pets.target.osx.dependencies]
+pyobjc-framework-cocoa = ">=13.1,<14"
+pyobjc-framework-quartz = ">=13.0,<14"
+
 [feature.pets.tasks]
 pets = { cmd = "python -m src.main", description = "Run the Layla & Chico desktop pet" }
 
@@ -58,6 +65,10 @@ pyqt6 = ">=6.8.1,<7"
 psutil = ">=7.0.0"
 nvidia-ml-py = ">=13.610.43,<14"
 pytest = ">=9.1.1,<10"
+
+[feature.dev.target.osx.dependencies]
+pyobjc-framework-cocoa = ">=13.1,<14"
+pyobjc-framework-quartz = ">=13.0,<14"
 
 [feature.dev.tasks]
 # PYTHONDONTWRITEBYTECODE keeps __pycache__ out of the working tree; pytest.ini's
@@ -93,6 +104,10 @@ pyqt6 = ">=6.8.1,<7"
 psutil = ">=7.0.0"
 nvidia-ml-py = ">=13.610.43,<14"
 nuitka = "*"
+
+[feature.build.target.osx.dependencies]
+pyobjc-framework-cocoa = ">=13.1,<14"
+pyobjc-framework-quartz = ">=13.0,<14"
 
 [feature.build.tasks.build-exe]
 cmd = "python packaging/build_exe.py"

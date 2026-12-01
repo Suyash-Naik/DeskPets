@@ -12,7 +12,7 @@ Layla and Chico always show one of ten animations. Most are tied to what your co
 | **Sitting attentively** | The system is calm | The fallback when nothing else applies |
 | **Rolling with a ball of yarn** | CPU is moderately busy | CPU above 20% |
 | **Jumping** | The system is working hard | CPU above 80%, or RAM above 85% |
-| **Grumpy** | The system is under stress | GPU temperature above 80 °C, or swap usage above 30% |
+| **Grumpy** | The system is under stress | Temperature above 80 °C (NVIDIA GPU; on Linux also the CPU), or swap usage above 30% |
 | **Dozing** | You have stepped away | No input for 1 minute, and the CPU is not busy |
 | **Deep asleep** | You have been away for a while | No input for 15 minutes, and the CPU is not busy |
 | **Working together** | You are busy at the keyboard or mouse | Sustained input on a calm system |
@@ -56,4 +56,4 @@ Some animations exist and are drawn, but **nothing triggers it automatically yet
 
 ## Seeing every animation
 
-You don't have to wait for your computer to do something interesting. Right-click the tray icon and choose *Poke the pets* for one entry per animation, or run demo mode (`--demo`), which cycles through all of them. The flags are listed under [Configuration](configuration.qmd#command-line-flags). What the pets can't see, such as CPU temperature, is on [Known limitations](/project/known-limitations.qmd).
+You don't have to wait for your computer to do something interesting. Open the tray menu (the menu bar icon on macOS) and choose *Poke the pets* for one entry per animation, or run demo mode (`--demo`), which cycles through all of them. The flags are listed under [Configuration](configuration.qmd#command-line-flags). What the pets can't see, such as CPU temperature, is on [Known limitations](/project/known-limitations.qmd).

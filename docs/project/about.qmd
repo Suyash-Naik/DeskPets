@@ -49,7 +49,7 @@ None of this is built yet. It is a direction, not a feature.
 
 ### Other platforms
 
-Windows is the current target. Linux and macOS support will follow later as time allows. Their desktop and window-management behavior needs dedicated platform work and is not a simple packaging change.
+DeskPets runs on Windows, macOS, and Linux from one codebase. Windows came first; the other two needed real platform work rather than a packaging change, because each system handles always-on-top windows, click-through, and idle time differently. All of that sits behind one small seam in the code, so the pets, the card, and the state machine are identical everywhere. [One app, three systems](/internals/how-it-works.qmd#one-app-three-systems) has the details.
 
 ---
 

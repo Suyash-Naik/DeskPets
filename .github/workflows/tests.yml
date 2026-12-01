@@ -1,0 +1,81 @@
+name: Tests
+
+# Runs the fast test suite on every OS the app targets (docs/CROSS-PLATFORM-PLAN.md, WP3).
+#
+# - `-m "not slow"`: the slow tests measure wall-clock timing with tolerances derived on one
+#   machine; shared CI runners would make them flaky. Run the full suite locally before a release.
+# - Tests that need a backend this OS does not have yet skip with a reason; they never fail.
+# - Linux runs under Xvfb so Qt uses the real xcb platform plugin, the same path users take.
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "assets/layla-and-chico-pet-spritesheet.*"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "pytest.ini"
+      - ".github/workflows/tests.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "assets/layla-and-chico-pet-spritesheet.*"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "pytest.ini"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, label: Windows }
+          - { os: macos-latest, label: macOS arm64 }
+          - { os: macos-15-intel, label: macOS x86_64 }
+          - { os: ubuntu-latest, label: Linux x86_64 }
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      # `locked: true` fails the job if pixi.lock is stale, so CI tests exactly the solve
+      # that ships.
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          environments: dev
+          locked: true
+
+      # The X/GL client libraries Qt's xcb plugin loads at runtime are system packages, not
+      # conda ones. libxss1 is for the Linux backend's idle-time query (WP7).
+      - name: Linux GUI libraries
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends
+          xvfb xauth libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1
+          libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libegl1 libgl1 libxss1
+          libfontconfig1 libdbus-1-3
+
+      - name: Atlas validation
+        run: pixi run -e dev python -m src.main --validate
+
+      - name: Tests (Linux, under Xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" pixi run -e dev test -m "not slow"
+
+      - name: Tests
+        if: runner.os != 'Linux'
+        run: pixi run -e dev test -m "not slow"

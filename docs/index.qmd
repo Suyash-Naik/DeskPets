@@ -6,11 +6,11 @@ toc: false
 
 ![Layla and Chico reacting to system activity](pets_showcase.gif){fig-alt="Two cats, Layla and Chico, animating on the desktop" fig-align="center"}
 
-DeskPets puts two small cats, **Layla** and **Chico**, on your Windows desktop. They stay on top of your windows and change what they do based on how busy your system is and what you are doing. Hover over them and a small card shows the actual numbers. The goal is to answer one question at a glance, without opening a monitoring dashboard: *is my computer calm, busy, struggling, or waiting for me?*
+DeskPets puts two small cats, **Layla** and **Chico**, on your desktop, on Windows, macOS, or Linux. They stay on top of your windows and change what they do based on how busy your system is and what you are doing. Hover over them and a small card shows the actual numbers. The goal is to answer one question at a glance, without opening a monitoring dashboard: *is my computer calm, busy, struggling, or waiting for me?*
 
 ::: {.callout-note}
 ## Status
-DeskPets is a personal project in active development. The Windows app is built and runs, and there is a one-click installer on the [Download](project/download.qmd) page. It is early software, so expect rough edges.
+DeskPets is a personal project in active development. It runs on Windows, macOS, and Linux, with a ready-made build for each on the [Download](project/download.qmd) page. It is early software, so expect rough edges, especially on the newer macOS and Linux builds.
 :::
 
 ## Features {#features}
@@ -20,11 +20,12 @@ DeskPets is a personal project in active development. The Windows app is built a
 - **Stays out of the way.** Always on top, transparent, with optional click-through.
 - **Tray control.** Show, hide, reset, and preview any animation.
 - **Pomodoro timer.** A 45 minute focus timer. When it finishes the pets celebrate and you hear a chime. Take a break, stretch out, and let your ADHD brain get interested again!
-- **Private by design.** Only idle time is read: no keyboard hook, and nothing is logged or sent anywhere.
+- **Private by design.** Only idle time is read: no keyboard hook, no special permissions on macOS, and nothing is logged or sent anywhere.
+- **Windows, macOS, and Linux.** One codebase, the same pets everywhere.
 
 ## Start here
 
-- [**Download**](project/download.qmd): the Windows installer.
+- [**Download**](project/download.qmd): builds for Windows, macOS, and Linux.
 - [**Getting started**](guide/getting-started.qmd): install it, or run it from source in four lines.
 - [**Pets and states**](guide/pets-and-states.qmd): what each animation means.
 - [**About**](project/about.qmd): why it exists, how it was built, and where it's going.

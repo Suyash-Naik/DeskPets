@@ -89,6 +89,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QWidget
 
 from src import config
+from src.core import platform as platform_seam
 from src.core.telemetry import Metrics
 from src.ui._overlay import apply_overlay_flags
 
@@ -762,9 +763,19 @@ class StatsCard(QWidget):
     # -- events ---------------------------------------------------------------------------
 
     def showEvent(self, event) -> None:  # noqa: ANN001 - Qt signature
-        """Re-anchor on every show; the pet may have moved while we were hidden."""
+        """Re-anchor on every show; the pet may have moved while we were hidden.
+
+        Also hands the native window to the platform seam, one event-loop turn later so the
+        window is mapped (macOS: stay visible across Spaces and when the app deactivates).
+        """
         self._reposition()
         super().showEvent(event)
+        QTimer.singleShot(0, self._prepare_native_window)
+
+    def _prepare_native_window(self) -> None:
+        """``platform.prepare_window`` for the card's current native window. GUI thread."""
+        if self.testAttribute(Qt.WidgetAttribute.WA_WState_Created):
+            platform_seam.prepare_window(self)
 
     def _set_cursor_inside(self, inside: bool) -> None:
         """Apply a card-region enter/leave transition. **GUI thread.** Idempotent.

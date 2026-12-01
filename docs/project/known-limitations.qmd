@@ -7,16 +7,28 @@ DeskPets is a personal project, and these are the gaps I know about.
 
 ## Platform and hardware
 
-- **Windows only.** macOS and Linux are not supported or tested.
-- **No CPU temperature.** Windows doesn't expose it through the library DeskPets uses, so the grumpy animation reacts to **GPU** temperature or swap instead.
-- **NVIDIA GPUs only.** Other GPUs aren't read, so on a machine without an NVIDIA card, grumpy fires from swap alone and rarely.
+- **CPU temperature on Linux only.** Windows and macOS don't expose it through the library DeskPets uses, so there the grumpy animation reacts to **GPU** temperature or swap instead.
+- **NVIDIA GPUs only.** Other GPUs aren't read, including every Mac's, so on a machine without an NVIDIA card the GPU rows are hidden and grumpy fires from swap (and, on Linux, CPU temperature).
 - **Input means idle time.** DeskPets only knows how long it has been since you last touched the keyboard or mouse. It can't tell what you're doing, so *working together* means "you've been active lately", not "you're typing code".
+
+## macOS
+
+- **Not notarized.** macOS asks you to allow DeskPets once in *Privacy & Security* (or with one Terminal command) before it opens. Running from source avoids this. See [Download](/project/download.qmd#macos).
+- **No double-click on the menu bar icon.** If you lose the pets in click-through mode, use the menu: untick *Click-through*.
+- **The thresholds were tuned on Windows.** macOS manages memory and swap differently, so the RAM and swap readings mean something slightly different there. See [Configuration](/guide/configuration.qmd) if the pets look busier than your Mac is.
+
+## Linux
+
+- **Wayland runs through XWayland.** Plain Wayland doesn't let an app place its own window, so DeskPets asks Qt to use X11 instead. If XWayland is missing, it falls back to native Wayland, where the pets can't remember their position.
+- **Idle time on Wayland depends on the desktop.** GNOME and KDE report it. On other compositors the sleeping animations may never play.
+- **Stock GNOME has no tray.** Add the AppIndicator extension. Without a tray, click-through stays off.
+- **Transparency needs a compositor.** Without one, the pets sit in a black box.
 
 ## Behavior
 
 - **The sad animation has no trigger.** It exists, but you can only see it from the tray's *Poke the pets* menu.
 - **The thresholds are tuned to one machine.** The swap limit in particular is a guess that I haven't checked under real memory pressure. See [Configuration](/guide/configuration.qmd).
-- **There is no global hotkey.** If you lose the pets in click-through mode, double-click the tray icon.
+- **There is no global hotkey.** If you lose the pets in click-through mode, untick *Click-through* in the tray menu, or double-click the tray icon on Windows.
 
 ## Art
 
@@ -28,4 +40,4 @@ Details on the art issues are on [Art pipeline](/internals/art-pipeline.qmd).
 
 ## Not tested yet
 
-Things a short test can't show: a long-running session, sleep and resume, multiple monitors, and sustained real-world load. If something misbehaves in one of those, please [open an issue](https://github.com/Suyash-Naik/DeskPets/issues).
+Things a short test can't show: a long-running session, sleep and resume, multiple monitors, and sustained real-world load. The macOS and Linux builds have also had far fewer hours on real machines than the Windows one, and Linux desktops vary a lot. If something misbehaves in one of those, please [open an issue](https://github.com/Suyash-Naik/DeskPets/issues).

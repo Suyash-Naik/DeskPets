@@ -453,6 +453,72 @@ def test_overrides_compose_rather_than_clobber(pet: PetWindow, pump: Callable[[i
 
 
 # =============================================================================================
+# Cross-platform seam hooks (docs/CROSS-PLATFORM-PLAN.md section 5) -- portable
+# =============================================================================================
+
+
+def test_qt_flag_click_through_goes_through_the_flag_override_path(
+        pet: PetWindow, pump: Callable[[int], None], monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Linux strategy: `WindowTransparentForInput` via `set_flag_override`, never the backend.
+
+    Simulated on every OS by forcing the strategy, so the PetWindow half of the Linux port is
+    covered by the Windows and macOS runs too. The backend's own `set_click_through` must not be
+    called at all -- a native call on top of the Qt flag would be two sources of truth.
+    """
+    from src.core import platform as seam
+
+    native_calls: list[bool] = []
+    monkeypatch.setattr(seam, "click_through_strategy", lambda: "qt-flag")
+    monkeypatch.setattr(seam, "set_click_through",
+                        lambda widget, enabled: native_calls.append(enabled) or True)
+    flag = Qt.WindowType.WindowTransparentForInput
+    try:
+        assert pet.set_click_through(True) is True
+        pump(40)
+        assert pet.window_flags() & flag
+        assert pet.is_click_through() is True
+
+        # The override must survive an unrelated flag change, which recreates the window.
+        pet.set_always_on_top(False)
+        pump(40)
+        assert pet.window_flags() & flag, "click-through lost on an always-on-top toggle"
+        assert pet.is_click_through() is True
+        pet.set_always_on_top(True)
+        pump(40)
+
+        assert pet.set_click_through(False) is True
+        pump(40)
+        assert not (pet.window_flags() & flag)
+        assert pet.is_click_through() is False
+        assert native_calls == [], "qt-flag mode must not call the backend's native setter"
+    finally:
+        pet.set_flag_override(flag, False)
+        pump(20)
+
+
+def test_prepare_window_runs_after_every_native_recreation(
+        pet: PetWindow, pump: Callable[[int], None], monkeypatch: pytest.MonkeyPatch) -> None:
+    """macOS loses Spaces/hide-on-deactivate settings with the old NSWindow; re-apply each time."""
+    from src.core import platform as seam
+
+    calls: list[object] = []
+    monkeypatch.setattr(seam, "prepare_window", lambda widget: calls.append(widget) or True)
+
+    pet.set_always_on_top(False)
+    pump(40)
+    after_flag_change = len(calls)
+    assert after_flag_change >= 1, "set_flag_override did not re-run prepare_window"
+
+    pet.hide()
+    pet.show()
+    pump(40)
+    assert len(calls) > after_flag_change, "show did not re-run prepare_window"
+    assert all(widget is pet for widget in calls)
+    pet.set_always_on_top(True)
+    pump(20)
+
+
+# =============================================================================================
 # Geometry helpers -- pure, no window needed
 # =============================================================================================
 

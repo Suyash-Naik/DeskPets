@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 
 from PyQt6.QtCore import QObject, Qt, QTimer
@@ -333,6 +334,15 @@ def main(argv: list[str] | None = None) -> int:
         print(report.render())
         return 0 if report.ok else 1
 
+    # Must precede QApplication: Qt reads QT_QPA_PLATFORM once, at construction. The backend
+    # only suggests (Linux: "xcb" on a Wayland session, where a client cannot place its own
+    # window); a value the user set explicitly always wins.
+    qpa = platform_seam.preferred_qt_platform()
+    if qpa and not os.environ.get("QT_QPA_PLATFORM"):
+        os.environ["QT_QPA_PLATFORM"] = qpa
+        log.info("using Qt platform %r (suggested by the %s backend)",
+                 qpa, platform_seam.backend_name())
+
     # Must precede QApplication: PassThrough keeps the real fractional scale factor (1.25,
     # 1.5) instead of rounding it, so logical<->device geometry stays exact and the window
     # does not end up physically larger than intended on a 125% display.
@@ -344,6 +354,8 @@ def main(argv: list[str] | None = None) -> int:
     # Must precede any window: without it, hiding the pet from the tray closes the last
     # visible window and Qt quits the whole app, tray icon and all.
     app.setQuitOnLastWindowClosed(False)
+    # After QApplication, before the first window (macOS: no Dock icon for a desktop pet).
+    platform_seam.prepare_app()
 
     try:
         demo_hold_ms = None if args.demo is None else max(500, int(args.demo * 1000))
