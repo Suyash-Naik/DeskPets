@@ -71,8 +71,16 @@ def _select_backend() -> PlatformBackend:
             return NullBackend(f"Windows backend failed to load: {exc}")
         return WindowsBackend()
 
-    # darwin -> macos.py and linux -> linux.py land here (docs/CROSS-PLATFORM-PLAN.md WP5/WP7),
-    # each behind the same import-failure fallback as Windows.
+    if sys.platform == "darwin":
+        try:
+            from .macos import MacOSBackend
+        except Exception as exc:  # noqa: BLE001 -- e.g. pyobjc missing from a hand-made env
+            log.warning("macOS platform backend unavailable (%s); click-through disabled", exc)
+            return NullBackend(f"macOS backend failed to load: {exc}")
+        return MacOSBackend()
+
+    # linux -> linux.py lands here (docs/CROSS-PLATFORM-PLAN.md WP7), behind the same
+    # import-failure fallback.
     return NullBackend(
         f"click-through and idle detection are not implemented for sys.platform="
         f"{sys.platform!r} yet (see docs/CROSS-PLATFORM-PLAN.md)")
@@ -88,7 +96,7 @@ def backend() -> PlatformBackend:
 
 
 def backend_name() -> str:
-    """``"windows"`` or ``"null"``. For logs and the tray tooltip. Any thread."""
+    """``"windows"``, ``"macos"`` or ``"null"``. For logs and the tray tooltip. Any thread."""
     return _BACKEND.name
 
 
