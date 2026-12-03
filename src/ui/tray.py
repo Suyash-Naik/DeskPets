@@ -222,6 +222,8 @@ class TrayIcon(QSystemTrayIcon):
         # Single left click is deliberately ignored: on Windows the right-click context menu
         # is already wired via setContextMenu, and hijacking left-click makes the menu feel
         # unreliable. Double-click is the "give me my pet back" gesture.
+        # macOS never emits DoubleClick for a menu-bar item (any click opens the menu), so there
+        # the escape hatch is the menu itself: "Show pet" and the "Click-through" toggle.
         if reason is QSystemTrayIcon.ActivationReason.DoubleClick:
             self.activated_by_user.emit()
 

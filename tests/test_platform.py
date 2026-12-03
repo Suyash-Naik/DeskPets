@@ -133,8 +133,8 @@ def test_get_idle_seconds_is_thread_safe() -> None:
 def test_the_backend_matches_this_os_or_degrades_with_a_reason() -> None:
     """Each OS gets its own backend; until its port lands it is `null`, and says why."""
     name = seam.backend_name()
-    if EXPECTED_BACKEND == "windows":
-        assert name == "windows"
+    if EXPECTED_BACKEND in ("windows", "macos"):
+        assert name == EXPECTED_BACKEND, seam.unsupported_reason()
     else:
         assert name in (EXPECTED_BACKEND, "null"), name
     if name == "null":
