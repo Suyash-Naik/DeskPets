@@ -25,18 +25,21 @@ Art production and atlas packing are finished: the atlas is in `assets/`.
 **v0.1.1 is released** as a Windows installer (`DeskPets-Setup-0.1.1.exe`, unsigned) on GitHub
 Releases, with a docs site at suyashnaik.com/DeskPets. See *Packaging and release* and *Next goals*.
 
-**Cross-platform port: groundwork done (Group A of the plan), backends not built.** The lockfile
-solves for `win-64`, `osx-arm64`, `osx-64` and `linux-64`; the platform seam has the hooks the
-macOS and Linux backends need (see *Platform seam*); a CI matrix runs the fast suite on all four.
-On macOS and Linux the app still runs on `NullBackend` (no click-through, no idle-driven sleep
-rows) until WP5 (macOS) and WP7 (Linux) land. Nothing beyond that has been run on a Mac or Linux box.
+**Cross-platform port: groundwork merged (Group A), macOS backend code written (WP5), not yet
+verified on a Mac.** The lockfile solves for `win-64`, `osx-arm64`, `osx-64` and `linux-64`; the
+platform seam has the hooks the backends need (see *Platform seam*); a CI matrix runs the fast
+suite on all four (green on all four after Group A). `src/core/platform/macos.py` exists and is
+selected on `darwin`; its logic is tested on every OS against fake pyobjc modules, and its real
+tests run on CI's macOS runners. It is **not built** in the plan §7 sense until the manual
+checklist passes on the Apple Silicon and Intel Macs. Linux still runs on `NullBackend` (no
+click-through, no idle-driven sleep rows) until WP7.
 
-Verified on Windows, 2026-11-27 (after the groundwork):
+Verified on Windows, 2026-12-01 (after WP5 code):
 
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 64 s) | **257 passed, 1 skipped** (the skip is a tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **275 passed, 9 skipped** (8 real-macOS tests; 1 tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
@@ -52,7 +55,7 @@ The repo **is** `git init`-ed (`main`). The `--demo` flag is committed.
 | Language | Python 3.14 (`>=3.14.7,<3.15`, pinned in `pixi.toml`) |
 | GUI | PyQt6 `>=6.8.1,<7` — frameless, `WA_TranslucentBackground`, always-on-top, `Qt.Tool`, click-through via the platform seam |
 | Metrics | `psutil >=7.0.0` (CPU/RAM/swap/disk/battery), `nvidia-ml-py >=13.610.43` (NVIDIA GPU load/VRAM/temp) |
-| Platform APIs | Confined to `src/core/platform/`. **Built:** Windows `ctypes` (`GetLastInputInfo`, ex-style get/set). **Planned:** macOS `pyobjc-framework-cocoa`/`-quartz` (WP5, already in the lock); Linux Qt `WindowTransparentForInput` + X11/DBus idle (WP7) |
+| Platform APIs | Confined to `src/core/platform/`. **Built:** Windows `ctypes` (`GetLastInputInfo`, ex-style get/set). **Written, awaiting Mac verification:** macOS `pyobjc-framework-cocoa`/`-quartz` (`macos.py`). **Planned:** Linux Qt `WindowTransparentForInput` + X11/DBus idle (WP7) |
 | Sprites | Atlas PNG decoded and sliced with Qt's own `QImage` — **Pillow is not a runtime dependency** |
 | Frame QA | `tools/frame_qa.py` (checks) + `tools/frame_qa.ipynb` (napari review) |
 | Tests | pytest `>=9.1.1`, `pytest.ini`, markers `slow` / `windows` / `macos` / `linux` |
@@ -67,7 +70,7 @@ from source via pixi or use an ad-hoc-signed, unnotarized `.app` (plan WP6).
 | OS | Status |
 | --- | --- |
 | Windows 10/11 x64 | **Supported**, released (v0.1.1) |
-| macOS arm64 / x86_64 | Envs install and CI runs the tests; backend **not built** (WP5–WP6) |
+| macOS arm64 / x86_64 | Envs install and CI runs the tests; backend written (WP5), hardware checklist and packaging pending (WP6) |
 | Linux x86_64 (X11, Wayland via XWayland) | Envs install and CI runs the tests; backend **not built** (WP7–WP8) |
 
 Environment manager is [pixi](https://pixi.sh) via `pixi.toml` — not venv, bare pip, conda, or
@@ -127,8 +130,8 @@ src/
     animator.py           drift-compensated per-frame QTimer player
     state_machine.py      metrics -> state: ladder, Schmitt bands, dwell, overrides, flourishes
     telemetry.py          worker-thread metrics sampling + 250 ms input sub-sampler
-    platform/             OS seam: base.py (ABC + NullBackend + hooks), windows.py (ctypes), __init__.py
-                          (macos.py / linux.py: planned, WP5 / WP7)
+    platform/             OS seam: base.py (ABC + NullBackend + hooks), windows.py (ctypes), macos.py (pyobjc),
+                          __init__.py (linux.py: planned, WP7)
   ui/
     _overlay.py           shared frameless/translucent/on-top flag recipe
     pet_window.py         overlay window, alpha-aware drag, click-through, position persistence
@@ -174,8 +177,8 @@ tools/frame_qa.py         art QA gate
   of a 1 s window, 2.2 s idle grace), measured against `QElapsedTimer`, not nominal ticks.
   `stop()` is `quit()` + `wait()`; measured 2–15 ms, second call a no-op.
 - **Input detection is non-invasive by design.** System idle-time queries only:
-  `GetLastInputInfo` on Windows (planned: `CGEventSourceSecondsSinceLastEventType` on macOS,
-  XScreenSaver / DBus idle monitors on Linux). No keyboard hook, `GetAsyncKeyState` polling, Raw
+  `GetLastInputInfo` on Windows, `CGEventSourceSecondsSinceLastEventType` on macOS (no
+  permission needed; planned on Linux: XScreenSaver / DBus idle monitors). No keyboard hook, `GetAsyncKeyState` polling, Raw
   Input, macOS event taps, or anything needing an Accessibility/Input Monitoring permission. Do
   not add any.
 - **Pet window.** 192×208 (the atlas frame box, read from JSON). Direct `paintEvent` (no
@@ -187,7 +190,9 @@ tools/frame_qa.py         art QA gate
   screen and is clamped/revalidated on monitor changes. Optional integer render scale.
 - **Click-through.** Only enabled when a tray icon exists, so there is always a way back. Who does
   the work is `platform.click_through_strategy()`: `native` (Windows: `WS_EX_TRANSPARENT` with
-  OS read-back; macOS planned: `NSWindow.ignoresMouseEvents`), `qt-flag` (Linux, planned:
+  OS read-back; macOS: `NSWindow.setIgnoresMouseEvents_` with read-back, main thread only —
+  Qt's Cocoa plugin rewrites that property on every `setWindowFlags`, which is why
+  `_apply_native_state` re-applies it), `qt-flag` (Linux, planned:
   `PetWindow` sets `Qt.WindowType.WindowTransparentForInput` through `set_flag_override`), or
   `none`. Measured on Qt 6: on a top-level, `WA_TransparentForMouseEvents` makes Qt re-add
   `WindowTransparentForInput` on every `setWindowFlags`, so the `qt-flag` path clears the attribute
@@ -311,7 +316,10 @@ Live version: `pixi run check`. Last recorded in `AGENTS.md` (2026-09-14):
 12. **Not tested:** visual appearance, multi-monitor, real sustained load, long-running
     behaviour, sleep/resume, `working-together` end-to-end latency. Slow-test timing tolerances were derived from
     measurements on one machine.
-13. **macOS/Linux backends not built** (plan WP5–WP8). Groundwork is in: envs, seam hooks, CI.
+13. **macOS backend unverified on hardware; Linux backend not built** (plan WP6–WP8). macOS:
+    `macos.py` is written and CI-tested; the manual checklist, threshold calibration and the
+    `.app` build are pending. The macOS menu bar never sends a double-click, so the tray menu
+    ("Show pet", "Click-through") is the escape hatch there.
     Native Wayland is out of scope (no global window positioning); Linux will run through
     XWayland. GNOME needs the AppIndicator extension for a tray, and without a tray click-through
     stays off by design.
