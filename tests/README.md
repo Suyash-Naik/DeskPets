@@ -9,8 +9,8 @@ Every test that guards a specific historical bug says so in its docstring — wh
 ## Running it
 
 ```powershell
-pixi run test                       # everything: 258 tests, ~60 s
-pixi run test -m "not slow"         # the fast subset: 223 tests, ~6 s. Use this while editing.
+pixi run test                       # everything: 284 tests, ~60 s
+pixi run test -m "not slow"         # the fast subset: 249 tests, ~6 s. Use this while editing.
 pixi run test tests/test_state_machine.py          # one module
 pixi run test -k hysteresis                        # one test, by name fragment
 pixi run test -v                                   # names rather than dots
@@ -169,6 +169,7 @@ tests/
   __init__.py            makes tests a package, so `from ._env import ...` works
   _env.py                EVERY environment assumption, and the skip markers
   _win32.py              an independent ctypes read-back of a window's ex-style
+  _macos.py              an independent pyobjc read-back of an NSWindow's state
   conftest.py            QApplication, temp config dir, loaded SpriteSheet, Metrics factory
   test_config.py         tunables + the settings round-trip and its tolerant parsing
   test_sprite_loader.py  atlas validation, slicing, corrupt-atlas BLOCK handling
@@ -176,6 +177,7 @@ tests/
   test_telemetry.py      shutdown, poll cadence, threading model, degradation
   test_state_machine.py  the rule ladder, hysteresis, dwell, flourishes  (the largest module)
   test_platform.py       the OS seam and its port hooks; the Windows half is marked and skippable
+  test_platform_macos.py the macOS backend: logic against fake pyobjc everywhere, real NSWindow on macOS
   test_seam_boundary.py  no OS-specific imports or sys.platform/os.name outside src/core/platform/
   test_overlay.py        the shared frameless/translucent/on-top flag recipe
   test_pet_window.py     geometry, rendering, click vs drag, click-through (native + qt-flag)
