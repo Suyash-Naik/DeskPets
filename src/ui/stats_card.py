@@ -91,7 +91,7 @@ from PyQt6.QtWidgets import QWidget
 from src import config
 from src.core import platform as platform_seam
 from src.core.telemetry import Metrics
-from src.ui._overlay import apply_overlay_flags
+from src.ui._overlay import apply_overlay_flags, ui_font_families
 
 log = logging.getLogger(__name__)
 
@@ -521,7 +521,7 @@ class StatsCard(QWidget):
 
         def make(px: int, weight: QFont.Weight) -> QFont:
             font = QFont()
-            font.setFamilies(list(config.CARD_FONT_FAMILIES))
+            font.setFamilies(ui_font_families())
             font.setPixelSize(px)
             font.setWeight(weight)
             return font
