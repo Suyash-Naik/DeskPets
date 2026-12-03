@@ -18,6 +18,7 @@ that is how a trace comes out looking like the dwell timer is broken when it is 
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable, Sequence
 
@@ -745,3 +746,16 @@ def test_on_metrics_ignores_a_payload_that_is_not_metrics(
     machine.on_metrics("not a Metrics")
     machine.on_metrics(None)
     assert machine.state == before
+
+
+def test_a_blocked_working_together_names_the_rule_in_the_debug_log(
+        make_machine, make_metrics, caplog: pytest.LogCaptureFixture) -> None:
+    """First Mac run: input went active but the pet never showed working-together, and the
+    log could not say why. The input edge now logs the winning rule and its numbers."""
+    machine = make_machine()
+    machine.evaluate(make_metrics(ram=92.0), 0.0)
+    with caplog.at_level(logging.DEBUG, logger="src.core.state_machine"):
+        machine.on_input_activity_changed(True)
+    lines = [r.getMessage() for r in caplog.records if "input active but staying" in r.getMessage()]
+    assert lines, "no explanation logged"
+    assert "ram_high" in lines[-1] and "ram=92%" in lines[-1], lines[-1]

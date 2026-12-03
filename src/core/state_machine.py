@@ -683,6 +683,35 @@ class StateMachine(QObject):
         self._last_from_override = from_override
         state = self._apply_dwell(candidate, now, from_override=from_override)
         self._commit(state, now, from_override=from_override)
+        if self._input_active and state != WORKING_STATE:
+            log.debug("input active but staying in %s: %s", state,
+                      self._working_blocker(override, natural, candidate, state))
+
+    def _working_blocker(self, override: str | None, natural: str, candidate: str,
+                         state: str) -> str:
+        """Why ``working-together`` lost on an input edge, in log-ready words. **GUI thread.**
+
+        Diagnostic only: names the rule that won and the numbers behind it, so a ``--debug``
+        log on a new machine shows which threshold needs calibrating.
+        """
+        m, g = self._last_metrics, self._last_gates
+        if WORKING_STATE not in self._available:
+            return "no working-together row in the atlas"
+        if override is not None:
+            return f"timed override {override!r} is active"
+        if candidate != state:
+            return f"dwell holds {state!r} (wanted {candidate!r})"
+        if m is None or g is None:
+            return "no sample yet"
+        numbers = (f"cpu={m.cpu_percent:.0f}% ram={m.ram_percent:.0f}% "
+                   f"swap/pressure={m.swap_percent:.0f}% temp={_hottest(m)} "
+                   f"idle={m.idle_seconds}")
+        reasons = [name for name, on in (("temp_high", g.temp_high), ("swap_high", g.swap_high),
+                                         ("cpu_high", g.cpu_high), ("ram_high", g.ram_high),
+                                         ("cpu_moderate", g.cpu_moderate)) if on]
+        if natural.startswith("waiting-"):
+            reasons.append("idle_seconds over the sleep threshold")
+        return f"ladder chose {natural!r} via {', '.join(reasons) or '?'} ({numbers})"
 
     # -- commit ---------------------------------------------------------------------------
 

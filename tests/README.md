@@ -9,8 +9,8 @@ Every test that guards a specific historical bug says so in its docstring — wh
 ## Running it
 
 ```powershell
-pixi run test                       # everything: 305 tests, ~60 s
-pixi run test -m "not slow"         # the fast subset: 270 tests, ~6 s. Use this while editing.
+pixi run test                       # everything: 306 tests, ~60 s
+pixi run test -m "not slow"         # the fast subset: 271 tests, ~6 s. Use this while editing.
 pixi run test tests/test_state_machine.py          # one module
 pixi run test -k hysteresis                        # one test, by name fragment
 pixi run test -v                                   # names rather than dots

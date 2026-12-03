@@ -47,7 +47,7 @@ Verified on Windows, 2026-12-03 (after WP5 code and the first-Mac-run fixes):
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 64 s) | **295 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **296 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
