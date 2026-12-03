@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
 
 from .. import config
 from ..core.state_machine import STATES
+from ._overlay import ui_font_families
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..core.sprite_loader import SpriteSheet
@@ -82,7 +83,8 @@ def _fallback_icon() -> QIcon:
         radius = size * 0.28
         painter.drawRoundedRect(0, 0, size, size, radius, radius)
         if size >= 24:  # below this the glyph is illegible and the plain badge reads better
-            font = QFont(config.CARD_FONT_FAMILIES[0])
+            font = QFont()
+            font.setFamilies(ui_font_families())
             font.setPixelSize(int(size * 0.5))
             font.setWeight(QFont.Weight.DemiBold)
             painter.setFont(font)
