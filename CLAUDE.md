@@ -34,12 +34,20 @@ tests run on CI's macOS runners. It is **not built** in the plan §7 sense until
 checklist passes on the Apple Silicon and Intel Macs. Linux still runs on `NullBackend` (no
 click-through, no idle-driven sleep rows) until WP7.
 
-Verified on Windows, 2026-12-01 (after WP5 code):
+First Mac run (2026-12-03, `--debug` log) found three bugs, now fixed: disk usage read the
+hard-coded `C:/` (now `config.DISK_USAGE_PATH`, the home directory's volume); the pets sat in
+`blocked-grumpy` at rest because macOS swap percent is high on an idle machine (the swap gate now
+takes `platform.memory_pressure_percent()` when the backend has one: macOS maps
+`kern.memorystatus_vm_pressure_level` 1/2/4 → 0/50/100); and the card asked Qt for a missing
+Windows font, costing ~260 ms of alias lookup (`_overlay.ui_font_families()` filters to installed
+families).
+
+Verified on Windows, 2026-12-03 (after WP5 code and the first-Mac-run fixes):
 
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 64 s) | **275 passed, 9 skipped** (8 real-macOS tests; 1 tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **295 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
@@ -230,7 +238,8 @@ tools/frame_qa.py         art QA gate
   (`192`, `208`, `8`, `9`, `74`). `NullBackend` degrades an unported OS with a single warning.
   Package-level API (callers never see a backend object): `supports_click_through`,
   `unsupported_reason`, `native_handle`, `set_click_through`, `set_always_on_top`,
-  `get_idle_seconds`, `play_ping`, plus the port hooks `click_through_strategy`,
+  `get_idle_seconds`, `play_ping`, `memory_pressure_percent` (telemetry worker; `None` = use
+  swap percent), plus the port hooks `click_through_strategy`,
   `preferred_qt_platform` (before `QApplication`), `prepare_app` (once, after it),
   `prepare_window` (after every show / flag change / screen change of the pet, and every show of
   the card), `config_base`. Every wrapper never raises; base-class defaults are no-ops, so
