@@ -3,8 +3,19 @@
 Developer document. Self-contained: an agent with repo access and this file can execute it
 end to end.
 
-**Status (2026-11-27):** Group A (WP0–WP4) implemented on `feat/cross-platform-groundwork`;
-Windows full suite 257 passed / 1 skipped. Start the next session at **WP5**. Notes from Group A:
+**Status (2026-12-01):** Group A merged, CI green on all four runners. **WP5 code written** on
+`feat/macos-backend` (`src/core/platform/macos.py`, selector branch, `tests/_macos.py`,
+`tests/test_platform_macos.py`); Windows full suite 275 passed / 9 skipped. WP5 decisions:
+
+- Handle → window via `objc.objc_object(c_void_p=ctypes.c_void_p(handle)).window()`; the pointer
+  cannot be validated, so only live `winId()` values may reach it (0 is rejected).
+- Every AppKit window call checks `NSThread.isMainThread()` first and refuses off it.
+- `prepare_window` also **clears** `MoveToActiveSpace` and `FullScreenPrimary` (AppKit rejects
+  them alongside `CanJoinAllSpaces` / `FullScreenAuxiliary`).
+- Constants are spelled out in `macos.py`; a macOS-only test checks them against pyobjc.
+- Backend logic is tested on every OS by importing `macos.py` against fake `objc`/`AppKit`/`Quartz`.
+
+Next: run the §7 checklist on both Macs, then WP6. Notes from Group A:
 
 - The lock solved first time on all four platforms: Python 3.14.10, pyobjc 13.x (conda-forge,
   osx only), PyQt6 6.11 (macOS) / 6.12 (Linux). No platform restriction was needed on any env.
@@ -13,7 +24,6 @@ Windows full suite 257 passed / 1 skipped. Start the next session at **WP5**. No
   in `qt-flag` mode therefore clears the attribute **before** clearing the flag override.
   Corollary for WP5/WP7: this attribute is set alongside every successful click-through, so on
   Linux the Qt flag is effectively set twice; that is consistent, not a conflict.
-- The four-OS CI workflow exists but had not run yet at the time of writing (it runs on first push).
 - **User docs are already written for the finished state** (docs site + root `README.md`). The
   builds must match what they promise. Contract for WP6/WP8/Group D:
   - Release asset names: `DeskPets-<ver>-macos-arm64.zip`, `DeskPets-<ver>-macos-x86_64.zip`,
