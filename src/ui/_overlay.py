@@ -15,9 +15,35 @@ import logging
 from typing import Final
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtWidgets import QWidget
 
+from src import config
+
 log = logging.getLogger(__name__)
+
+_resolved_families: list[str] | None = None
+
+
+def ui_font_families() -> list[str]:
+    """``config.CARD_FONT_FAMILIES`` filtered to the families installed here. GUI thread.
+
+    Handing Qt a family that is not installed makes it populate its whole alias table to look
+    for a substitute (~260 ms on a Mac, plus a ``qt.qpa.fonts`` warning) -- and the list leads
+    with Windows faces. Membership is tested against ``QFontDatabase.families()`` rather than
+    ``hasFamily()``, which runs the same alias lookup. Falls back to the platform's own UI font
+    (on macOS that is the system font, whose dot-prefixed name ``families()`` does not list).
+    Resolved once per process; needs a ``QGuiApplication``.
+    """
+    global _resolved_families
+    if _resolved_families is None:
+        installed = set(QFontDatabase.families())
+        chosen = [family for family in config.CARD_FONT_FAMILIES if family in installed]
+        if not chosen:
+            chosen = [QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont).family()]
+        log.debug("UI font families: %s", chosen)
+        _resolved_families = chosen
+    return list(_resolved_families)
 
 #: The shared flag set. Composed once so ``PetWindow.set_flag_override`` can recompose
 #: ``BASE_FLAGS | overrides`` from a known base rather than mutating whatever is current.

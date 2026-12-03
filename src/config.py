@@ -135,7 +135,10 @@ FIRST_SAMPLE_DELAY_MS: Final[int] = 250
 
 #: disk_usage() touches the filesystem, and the number barely moves. ~30 s cadence.
 DISK_SAMPLE_EVERY_N_TICKS: Final[int] = 20
-SYSTEM_DRIVE: Final[str] = "C:/"
+#: The volume the disk row reports: whichever one holds the user's home directory. On Windows
+#: that is normally C:, on macOS the APFS *Data* volume (``/`` is the sealed system snapshot,
+#: whose "used" figure is the OS image, not the user's files), on Linux the home partition.
+DISK_USAGE_PATH: Final[str] = str(Path.home())
 
 SAMPLE_SLOW_WARN_MS: Final[int] = 250
 
