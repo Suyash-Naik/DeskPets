@@ -323,6 +323,37 @@ def test_ping_plays_glass_and_falls_back_to_beep(fake) -> None:
     assert cocoa.beeps == 1
 
 
+@pytest.mark.parametrize(("level", "expected"), [(1, 0.0), (2, 50.0), (4, 100.0)])
+def test_memory_pressure_maps_the_kernel_level(fake, monkeypatch, level, expected) -> None:
+    """Normal stays under the 30 % swap band; warning and critical clear it."""
+    from src import config
+
+    _, mod = fake
+    monkeypatch.setattr(mod, "_sysctl_int", lambda name: level)
+    value = mod.MacOSBackend().memory_pressure_percent()
+    assert value == expected
+    enter, _ = config.BAND_SWAP_HIGH
+    assert (value >= enter) == (level != 1)
+
+
+@pytest.mark.parametrize("failure", ["unknown-level", "unreadable", "raises"])
+def test_memory_pressure_failure_is_none_and_warns_once(fake, monkeypatch, caplog,
+                                                        failure: str) -> None:
+    """None makes telemetry fall back to swap percent; the fallback must be visible in the log."""
+    _, mod = fake
+
+    def read(name: bytes) -> int | None:
+        if failure == "raises":
+            raise OSError("no libSystem")
+        return 3 if failure == "unknown-level" else None
+
+    monkeypatch.setattr(mod, "_sysctl_int", read)
+    backend = mod.MacOSBackend()
+    with caplog.at_level(logging.WARNING, logger=_MODULE):
+        assert [backend.memory_pressure_percent() for _ in range(3)] == [None] * 3
+    assert sum("memory pressure" in r.getMessage() for r in caplog.records) == 1
+
+
 def test_selector_picks_the_macos_backend_on_darwin(fake, monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "darwin")
     assert seam._select_backend().name == "macos"
@@ -444,6 +475,13 @@ def test_idle_seconds_is_a_plausible_float_from_a_worker_thread() -> None:
     t.join(5.0)
     assert len(out) == 1 and isinstance(out[0], float), out
     assert 0.0 <= out[0] < 1e6
+
+
+@requires_macos
+@pytest.mark.macos
+def test_memory_pressure_is_read_from_the_kernel() -> None:
+    """The sysctl is real on every supported macOS; an idle CI runner should not be critical."""
+    assert seam.memory_pressure_percent() in (0.0, 50.0)
 
 
 @requires_macos

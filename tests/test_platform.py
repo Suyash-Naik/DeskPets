@@ -226,6 +226,34 @@ def test_hook_wrappers_never_raise(monkeypatch: pytest.MonkeyPatch,
         assert isinstance(seam.config_base(), Path)
 
 
+@pytest.mark.parametrize(("raw", "expected"),
+                         [(None, None), (0, 0.0), (50, 50.0), (100.0, 100.0),
+                          (-1.0, None), (101.0, None), (float("nan"), None)])
+def test_memory_pressure_wrapper_passes_only_sane_values(monkeypatch, raw, expected) -> None:
+    class _Backend(NullBackend):
+        def memory_pressure_percent(self):  # noqa: ANN202
+            return raw
+
+    monkeypatch.setattr(seam, "_BACKEND", _Backend("scratch"))
+    assert seam.memory_pressure_percent() == expected
+
+
+def test_memory_pressure_wrapper_never_raises(monkeypatch, caplog) -> None:
+    class _Backend(NullBackend):
+        def memory_pressure_percent(self):  # noqa: ANN202
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(seam, "_BACKEND", _Backend("scratch"))
+    with caplog.at_level(logging.CRITICAL, logger="src.core.platform"):
+        assert seam.memory_pressure_percent() is None
+
+
+def test_memory_pressure_defaults_to_none_so_swap_percent_is_used() -> None:
+    assert NullBackend("scratch").memory_pressure_percent() is None
+    if seam.backend_name() in ("windows", "null"):
+        assert seam.memory_pressure_percent() is None
+
+
 def test_prepare_window_without_a_native_handle_is_false(monkeypatch: pytest.MonkeyPatch,
                                                          caplog: pytest.LogCaptureFixture) -> None:
     monkeypatch.setattr(seam, "_BACKEND", NullBackend("scratch"))

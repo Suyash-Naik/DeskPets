@@ -142,6 +142,15 @@ class PlatformBackend(ABC):
         """
         return None
 
+    def memory_pressure_percent(self) -> float | None:
+        """The OS's own memory-pressure verdict as 0-100, or ``None`` to use swap percent.
+
+        Default ``None``: on Windows and Linux "percent of swap in use" is a fair paging
+        signal. macOS overrides it, because its swap file grows on demand and the percentage
+        is high on an idle machine. **Telemetry worker thread**; must be thread-safe.
+        """
+        return None
+
     def play_ping(self) -> bool:
         """Play a short, non-blocking notification sound. Default: unimplemented, ``False``.
 

@@ -48,6 +48,7 @@ __all__ = [
     "set_always_on_top",
     "get_idle_seconds",
     "play_ping",
+    "memory_pressure_percent",
     "click_through_strategy",
     "preferred_qt_platform",
     "prepare_app",
@@ -179,6 +180,19 @@ def get_idle_seconds() -> float | None:
     worker thread** -- which is the only caller, once per poll. Never raises.
     """
     return _BACKEND.get_idle_seconds()
+
+
+def memory_pressure_percent() -> float | None:
+    """OS memory-pressure verdict 0-100, or ``None`` (use swap percent). Any thread. Never raises."""
+    try:
+        value = _BACKEND.memory_pressure_percent()
+    except Exception:  # noqa: BLE001
+        log.exception("memory_pressure_percent failed")
+        return None
+    if value is None:
+        return None
+    value = float(value)
+    return value if 0.0 <= value <= 100.0 else None
 
 
 def click_through_strategy() -> str:

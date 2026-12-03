@@ -30,6 +30,10 @@ What it does, per hook:
 ``play_ping``
     ``NSSound`` "Glass", falling back to ``NSBeep()``.
 
+``memory_pressure_percent``
+    The kernel's memory-pressure level (``sysctl kern.memorystatus_vm_pressure_level``) in
+    place of swap percent, which macOS keeps high even at rest.
+
 Thread affinity: AppKit window calls are **main-thread only**. Qt's GUI thread *is* the main
 thread on macOS, and every window hook here checks ``NSThread.isMainThread()`` and refuses
 (``False`` plus a log line) rather than touching AppKit from elsewhere. ``get_idle_seconds`` is
@@ -87,6 +91,16 @@ PING_SOUND = "Glass"
 #: Idle readings above this are treated as an artefact (matches the Windows backend's limit).
 _IDLE_SANITY_LIMIT_S: float = (1 << 31) / 1000.0
 
+#: ``kern.memorystatus_vm_pressure_level`` -> the 0-100 value the swap gate sees. The kernel
+#: reports 1 (normal), 2 (warning) or 4 (critical) -- Activity Monitor's green / yellow / red.
+#: Warning and critical both clear the 30 % swap band, so ``blocked-grumpy`` means "macOS itself
+#: says memory is under pressure", which is what the swap rule means on the other systems.
+PRESSURE_LEVEL_SYSCTL = b"kern.memorystatus_vm_pressure_level"
+PRESSURE_LEVEL_PERCENT: dict[int, float] = {1: 0.0, 2: 50.0, 4: 100.0}
+
+_LIBSYSTEM_PATH = "/usr/lib/libSystem.B.dylib"
+_libsystem: ctypes.CDLL | None = None
+
 
 def collection_behavior_for_overlay(current: int) -> int:
     """``current`` with the overlay bits set and the conflicting ones cleared. Pure."""
@@ -118,6 +132,29 @@ def _nswindow(handle: WindowHandle):  # noqa: ANN202 - returns an NSWindow proxy
     return window if window is not None else None
 
 
+def _sysctl_int(name: bytes) -> int | None:
+    """``sysctlbyname`` for an ``int`` value, or ``None``. Any thread.
+
+    libSystem is opened on first use, not at import: a failure here must cost the swap gate
+    its macOS signal, not the whole backend. (The lazy init can race between threads; both
+    sides produce an identical handle, so the race is harmless.)
+    """
+    global _libsystem
+    if _libsystem is None:
+        lib = ctypes.CDLL(_LIBSYSTEM_PATH, use_errno=True)
+        lib.sysctlbyname.argtypes = (ctypes.c_char_p, ctypes.c_void_p,
+                                     ctypes.POINTER(ctypes.c_size_t), ctypes.c_void_p,
+                                     ctypes.c_size_t)
+        lib.sysctlbyname.restype = ctypes.c_int
+        _libsystem = lib
+    value = ctypes.c_int(0)
+    size = ctypes.c_size_t(ctypes.sizeof(value))
+    if _libsystem.sysctlbyname(name, ctypes.byref(value), ctypes.byref(size), None, 0) != 0:
+        log.debug("sysctlbyname(%s) failed: errno %d", name.decode(), ctypes.get_errno())
+        return None
+    return int(value.value)
+
+
 def _idle_seconds() -> float | None:
     """Seconds since the last global input of any kind, or ``None``. Any thread."""
     seconds = float(Quartz.CGEventSourceSecondsSinceLastEventType(
@@ -144,6 +181,9 @@ class MacOSBackend(PlatformBackend):
 
     name = "macos"
     click_through_strategy = "native"
+
+    #: Instance-level once-guard for the pressure fallback warning (set on first failure).
+    _pressure_warned: bool = False
 
     def supports_click_through(self) -> bool:
         """True -- reaching this class means AppKit imported. Any thread."""
@@ -220,6 +260,25 @@ class MacOSBackend(PlatformBackend):
         except Exception:  # noqa: BLE001
             log.exception("unexpected failure reading idle time")
             return None
+
+    def memory_pressure_percent(self) -> float | None:
+        """The kernel's pressure level mapped through ``PRESSURE_LEVEL_PERCENT``, or ``None``.
+
+        Replaces swap percent, which is high on an idle Mac (swap grows on demand). An
+        unreadable or unknown level is ``None``, which makes telemetry fall back to swap
+        percent -- so the failure is logged loudly once. Any thread. Never raises.
+        """
+        try:
+            level = _sysctl_int(PRESSURE_LEVEL_SYSCTL)
+        except Exception:  # noqa: BLE001
+            level = None
+            log.debug("memory pressure level unreadable", exc_info=True)
+        percent = PRESSURE_LEVEL_PERCENT.get(level) if level is not None else None
+        if percent is None and not self._pressure_warned:
+            self._pressure_warned = True
+            log.warning("macOS memory pressure level unavailable (%r); falling back to swap "
+                        "percent, which may hold the pets in blocked-grumpy", level)
+        return percent
 
     def play_ping(self) -> bool:
         """Play the "Glass" system sound (asynchronous), else ``NSBeep``. Never raises."""
