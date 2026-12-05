@@ -256,7 +256,10 @@ def test_regression_an_early_expiry_timer_re_arms_instead_of_dropping_the_handba
     assert machine._expiry_timer.isActive(), (
         "the expiry timer was not re-armed after an early fire -- the hand-back is now lost "
         "until the next telemetry poll")
-    assert 0 < machine._expiry_timer.remainingTime() <= 1160
+    # Re-armed for what is left (~1160 ms + the 1 ms margin), not for something longer. The
+    # upper bound allows CoarseTimer's documented 5 % slack: macOS reports the slack-adjusted
+    # deadline (measured 1166 ms on a 1161 ms start), Windows does not.
+    assert 0 < machine._expiry_timer.remainingTime() <= int(1161 * 1.05) + 1
 
     # And once the deadline really has passed, the same slot hands back as normal.
     machine._override_until = time.monotonic() - 0.001
