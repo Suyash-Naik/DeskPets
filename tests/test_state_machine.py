@@ -473,12 +473,15 @@ def test_ready_pleased_needs_a_sustained_spike_and_a_sustained_calm(
 
 
 def test_dwell_suppresses_a_lateral_move_but_never_an_escalation(
-        make_machine: Callable[..., StateMachine], make_metrics) -> None:
+        make_machine: Callable[..., StateMachine], make_metrics,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """Dwell stops churn between rules; it must never delay an alarm.
 
     Three steps on one timeline: a downward move 500 ms in is suppressed, an escalation 600 ms
-    in is not, and the same downward move 5 s in goes through.
+    in is not, and the same downward move 5 s in goes through. CPU smoothing is switched off so
+    single samples isolate dwell (smoothing has its own tests below).
     """
+    monkeypatch.setattr(config, "CPU_SMOOTHING_SAMPLES", 1)
     machine = make_machine()
     drive(machine, [make_metrics(cpu=95.0, ram=50.0)], t0=0.0, step=0.0)
     assert machine.state == "running-playful-jump"
@@ -650,18 +653,15 @@ def test_working_together_is_selected_once_its_row_exists(
     [
         ("heavy CPU", dict(cpu=95.0, ram=50.0, idle=0.1), {"running-playful-jump"}),
         ("high swap", dict(cpu=5.0, swap=60.0, idle=0.1), {"blocked-grumpy"}),
-        ("moderate CPU", dict(cpu=35.0, idle=0.1),
-         {"running-playful-roll", "running-busy-play"}),
     ],
 )
-def test_load_rules_outrank_working_together(
+def test_heavy_load_and_alarms_outrank_working_together(
         make_machine: Callable[..., StateMachine], make_metrics,
         label: str, sample_kwargs: dict, expected: set[str]) -> None:
-    """What the machine is doing outranks what the human is doing.
+    """Heavy load and alarms outrank what the human is doing.
 
     A build at 95% CPU still gets its own animation even though the user is plainly at the
-    keyboard -- the pet is a system monitor, and `working-together` fills the gap where it would
-    otherwise sit in `idle-attentive`, not the gap where it has something to report.
+    keyboard -- the pet is a system monitor. (Moderate load no longer does: see the next test.)
     """
     machine = make_machine(available=STATES)
     machine.on_input_activity_changed(True)
@@ -669,14 +669,81 @@ def test_load_rules_outrank_working_together(
     assert set(states(trace)) <= expected, (label, sorted(set(states(trace))))
 
 
-def test_leaving_working_together_bypasses_dwell(
+def test_working_together_outranks_moderate_load(
         make_machine: Callable[..., StateMachine], make_metrics) -> None:
+    """Moderate load while the user is working is most likely their own work.
+
+    Measured on an Apple Silicon Mac: typing in a browser held the machine at ~30 % CPU
+    (renderer + WindowServer), so with the roll on top working-together never appeared. When
+    the input latch drops, the same load reads as the roll again.
+    """
+    machine = make_machine(available=STATES)
+    machine.on_input_activity_changed(True)
+    working = drive(machine, [make_metrics(cpu=35.0, idle=0.1)] * 8)
+    assert set(states(working)) == {WORKING_STATE}
+
+    machine.on_input_activity_changed(False)
+    after = drive(machine, [make_metrics(cpu=35.0, idle=3.0)] * 4, t0=1000.0 + 8 * TICK)
+    assert states(after)[-1] in {"running-playful-roll", "running-busy-play"}
+
+
+def test_regression_typing_on_a_mac_stays_working_through_cpu_jitter(
+        make_machine: Callable[..., StateMachine], make_metrics) -> None:
+    """The first-Mac-run trace (2026-12-04): raw 1.5 s readings while typing in a browser.
+
+    Before the fix these flipped working -> roll within a second (12:00:02, 12:01:15-16 in the
+    log). With smoothing plus the new ranking, the pet stays at its desk; the 70-77 % spikes
+    average out below the 80 % heavy-load band.
+    """
+    machine = make_machine(available=STATES)
+    drive(machine, [make_metrics(cpu=5.0, idle=0.1)] * 4)
+    machine.on_input_activity_changed(True)
+    trace = drive(machine, [make_metrics(cpu=c, idle=0.1)
+                            for c in (20.0, 15.0, 70.0, 77.0, 30.0, 25.0, 35.0, 18.0)],
+                  t0=1000.0 + 4 * TICK)
+    assert set(states(trace)) == {WORKING_STATE}, states(trace)
+
+
+def test_one_cpu_blip_at_rest_does_not_move_the_pet(
+        make_machine: Callable[..., StateMachine], make_metrics) -> None:
+    """Measured on the Mac: single samples blipped past 20 % at rest, rolling the pet 4-7 s."""
+    machine = make_machine()
+    drive(machine, [make_metrics(cpu=5.0)] * 4)
+    # Contiguous clock: a jump forward would make the ~5 min idle flourish fall due.
+    trace = drive(machine, [make_metrics(cpu=c) for c in (60.0, 5.0, 5.0, 5.0)],
+                  t0=1000.0 + 4 * TICK)
+    assert set(states(trace)) == {DEFAULT_STATE}, states(trace)
+
+
+def test_sustained_load_still_shows_within_a_few_samples(
+        make_machine: Callable[..., StateMachine], make_metrics) -> None:
+    """Smoothing must not make the monitor sluggish: moderate within 2, heavy within 4 samples."""
+    moderate = make_machine()
+    drive(moderate, [make_metrics(cpu=5.0)] * 4)
+    seq = states(drive(moderate, [make_metrics(cpu=40.0)] * 4, t0=1000.0 + 4 * TICK))
+    assert seq.index("running-playful-roll") <= 1, seq
+
+    heavy = make_machine()
+    drive(heavy, [make_metrics(cpu=5.0)] * 4)
+    seq = states(drive(heavy, [make_metrics(cpu=95.0, ram=50.0)] * 5, t0=1000.0 + 4 * TICK))
+    assert "running-playful-jump" in seq[:4], seq
+
+
+def test_cpu_smoothing_window_is_the_configured_size() -> None:
+    assert config.CPU_SMOOTHING_SAMPLES == 4
+    assert StateMachine()._cpu_window.maxlen == config.CPU_SMOOTHING_SAMPLES
+
+
+def test_leaving_working_together_bypasses_dwell(
+        make_machine: Callable[..., StateMachine], make_metrics,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """An alarm half a second into `working-together` is not made to wait.
 
     `DWELL_BYPASS_ON_WORKING_EXIT` exists because the state already has a 2200 ms idle grace
     period serving dwell's purpose; stacking the 4 s dwell on top would strand the pet at its
-    desk for ~6 s after the user walked away.
+    desk for ~6 s after the user walked away. Smoothing off, so one sample is a real spike.
     """
+    monkeypatch.setattr(config, "CPU_SMOOTHING_SAMPLES", 1)
     machine = make_machine(available=STATES)
     machine.on_input_activity_changed(True)
     t = 1000.0
@@ -707,11 +774,13 @@ def test_priority_covers_every_state() -> None:
     assert set(PRIORITY) == set(STATES)
 
 
-def test_working_together_is_ranked_between_idle_and_the_load_rules() -> None:
-    """Above `idle-attentive` so sitting down is an escalation; below every load rule."""
+def test_working_together_is_ranked_above_the_roll_and_below_heavy_load() -> None:
+    """Above idle and the moderate roll, so starting to work is an escalation from either;
+    below jump and grumpy, which still outrank the human."""
     assert PRIORITY[WORKING_STATE] < PRIORITY[DEFAULT_STATE]
-    assert PRIORITY[WORKING_STATE] > PRIORITY["running-playful-roll"]
+    assert PRIORITY[WORKING_STATE] < PRIORITY["running-playful-roll"]
     assert PRIORITY[WORKING_STATE] > PRIORITY["running-playful-jump"]
+    assert PRIORITY[WORKING_STATE] > PRIORITY["blocked-grumpy"]
 
 
 def test_sleep_states_rank_below_idle_attentive() -> None:

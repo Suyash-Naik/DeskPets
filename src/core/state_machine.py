@@ -43,6 +43,7 @@ from __future__ import annotations
 import logging
 import random
 import time
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -95,19 +96,22 @@ REQUIRED_STATES: Final[tuple[str, ...]] = tuple(s for s in STATES if s not in OP
 #: an escalation (bypassing dwell) while every *entry* still has to wait dwell out -- and an
 #: entry has already waited five minutes, so the delay costs nothing.
 #:
-#: ``working-together`` is ranked immediately above ``idle-attentive`` and below every load
-#: rule. Above idle so that sitting down at the machine is an *escalation* and enters without
-#: waiting dwell out -- which is the whole point of a state that is supposed to appear when you
-#: start working. Below the load rules because the user chose it that way: what the machine is
-#: doing outranks what the human is doing, so a build at 95 % CPU still gets its own animation.
+#: ``working-together`` is ranked above ``idle-attentive`` **and above the moderate-load roll**,
+#: below the heavy-load and alarm rules. Above idle so that sitting down at the machine is an
+#: *escalation* and enters without waiting dwell out. Above the roll since 2026-12: on a Mac,
+#: typing in a browser alone holds the whole machine at ~30 % CPU (the renderer plus
+#: WindowServer), so with the roll on top the pet could never show working-together -- and
+#: moderate load while the user is actively working is most likely their own work. Below jump
+#: and grumpy because heavy load and alarms still outrank what the human is doing: a build at
+#: 95 % CPU gets its own animation.
 PRIORITY: Final[dict[str, int]] = {
     "blocked-grumpy": 0,
     "needs-input-sad": 1,
     "running-playful-jump": 2,
     "ready-pleased": 3,
     "running-busy-play": 4,
-    "running-playful-roll": 5,
-    "working-together": 6,
+    "working-together": 5,
+    "running-playful-roll": 6,
     "idle-attentive": 7,
     "waiting-dozy": 8,
     "waiting-deep-sleep": 9,
@@ -305,6 +309,10 @@ class StateMachine(QObject):
         self._last_metrics: Metrics | None = None
         self._last_gates: _Gates | None = None
 
+        #: Recent raw CPU readings behind the smoothed value the CPU bands see.
+        self._cpu_window: deque[float] = deque(maxlen=max(1, int(config.CPU_SMOOTHING_SAMPLES)))
+        self._last_cpu_smoothed: float | None = None
+
         #: Fires when a timed override ends, so a flourish shorter than the poll interval does
         #: not overstay until the next telemetry sample. Single-shot, restarted per override.
         self._expiry_timer = QTimer(self)
@@ -449,13 +457,20 @@ class StateMachine(QObject):
     # -- ladder ---------------------------------------------------------------------------
 
     def _advance_gates(self, m: Metrics) -> _Gates:
-        """Advance every Schmitt latch for this sample and return the verdicts."""
+        """Advance every Schmitt latch for this sample and return the verdicts.
+
+        The CPU bands see the mean of the last ``config.CPU_SMOOTHING_SAMPLES`` samples (fewer
+        until that many have arrived), so one noisy 1.5 s reading cannot move the pet.
+        """
+        self._cpu_window.append(float(m.cpu_percent))
+        cpu = sum(self._cpu_window) / len(self._cpu_window)
+        self._last_cpu_smoothed = cpu
         return _Gates(
             temp_high=self._gate("temp_high", BAND_TEMP_HIGH, _hottest(m)),
             swap_high=self._gate("swap_high", BAND_SWAP_HIGH, m.swap_percent),
-            cpu_high=self._gate("cpu_high", BAND_CPU_HIGH, m.cpu_percent),
+            cpu_high=self._gate("cpu_high", BAND_CPU_HIGH, cpu),
             ram_high=self._gate("ram_high", BAND_RAM_HIGH, m.ram_percent),
-            cpu_moderate=self._gate("cpu_moderate", BAND_CPU_MODERATE, m.cpu_percent),
+            cpu_moderate=self._gate("cpu_moderate", BAND_CPU_MODERATE, cpu),
         )
 
     def _gate(self, key: str, band: Band, value: float | None) -> bool:
@@ -481,20 +496,20 @@ class StateMachine(QObject):
             if idle >= config.IDLE_DOZY_S:
                 return "waiting-dozy"
 
-        if g.cpu_moderate:
-            return "running-playful-roll"
-
-        # Sustained interaction, below every load rule and above the calm default -- it fills
-        # the gap where the pet would otherwise sit in idle-attentive while the user is very
-        # obviously there. `_input_active` is a latch owned by the telemetry sub-sampler; this
-        # is a plain read of it, with no threshold of its own.
+        # Sustained interaction: below heavy load and the alarms, above the moderate roll and the
+        # calm default (see PRIORITY for why it outranks the roll). `_input_active` is a latch
+        # owned by the telemetry sub-sampler; this is a plain read of it, with no threshold of
+        # its own.
         #
         # The availability test is what lets this rule ship before the art does: with no
         # `working-together` row in the atlas the rule is skipped entirely and the ladder falls
-        # through to the default exactly as it did before, and the day the row lands it starts
-        # working with no code change.
+        # through exactly as it did before, and the day the row lands it starts working with no
+        # code change.
         if self._input_active and WORKING_STATE in self._available:
             return WORKING_STATE
+
+        if g.cpu_moderate:
+            return "running-playful-roll"
 
         # Unconditional terminal default, and deliberately NOT gated on RAM. Measured on the dev
         # machine: RAM idles at ~70%, so BuildPlan's literal "CPU < 20% AND RAM < 60%" would make
@@ -703,7 +718,8 @@ class StateMachine(QObject):
             return f"dwell holds {state!r} (wanted {candidate!r})"
         if m is None or g is None:
             return "no sample yet"
-        numbers = (f"cpu={m.cpu_percent:.0f}% ram={m.ram_percent:.0f}% "
+        smoothed = self._last_cpu_smoothed
+        numbers = (f"cpu={m.cpu_percent:.0f}% (avg {smoothed:.0f}%) ram={m.ram_percent:.0f}% "
                    f"swap/pressure={m.swap_percent:.0f}% temp={_hottest(m)} "
                    f"idle={m.idle_seconds}")
         reasons = [name for name, on in (("temp_high", g.temp_high), ("swap_high", g.swap_high),

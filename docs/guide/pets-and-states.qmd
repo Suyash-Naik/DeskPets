@@ -15,7 +15,7 @@ Layla and Chico always show one of ten animations. Most are tied to what your co
 | **Grumpy** | The system is under stress | Temperature above 80 °C (NVIDIA GPU; on Linux also the CPU), or swap usage above 30% |
 | **Dozing** | You have stepped away | No input for 1 minute, and the CPU is not busy |
 | **Deep asleep** | You have been away for a while | No input for 15 minutes, and the CPU is not busy |
-| **Working together** | You are busy at the keyboard or mouse | Sustained input on a calm system |
+| **Working together** | You are busy at the keyboard or mouse | Sustained input, unless the system is under heavy load |
 | **Pleased, waving** | A heavy burst of work just finished | CPU was above 60% for 8 seconds or more, then calmed down |
 | **Strolling** | Moderate load, or just a bit of life | Plays every so often while the CPU is moderately busy |
 | **Sad** | Nothing yet | See [below](#dev) |
@@ -29,18 +29,19 @@ Several conditions can be true at once, so the pets check them in a fixed order 
 1. **Grumpy**: high temperature or swap
 2. **Jumping**: high CPU or RAM
 3. **Sleeping**: idle for long enough, as long as the CPU isn't moderately busy
-4. **Rolling**: moderate CPU
-5. **Working together**: sustained input
+4. **Working together**: sustained input
+5. **Rolling**: moderate CPU
 6. **Sitting attentively**: everything else
 
-So a hot GPU always outranks a busy CPU, and a busy computer never lets the pets fall asleep, however long you've been away from it.
+So a hot GPU always outranks a busy CPU, and a busy computer never lets the pets fall asleep, however long you've been away from it. Working together outranks rolling because moderate load while you're typing is usually your own work: on a Mac, typing in a browser alone can keep the CPU above 20%.
 
 ## No flickering
 
-Raw readings jump around, and a pet that changed pose every second would be unreadable. Two rules keep the animation steady:
+Raw readings jump around, and a pet that changed pose every second would be unreadable. Three rules keep the animation steady:
 
 - **Different on and off thresholds.** The pets get excited at 80% CPU but only calm down below 70%, so a reading hovering around the limit doesn't toggle them. This is called hysteresis, and every threshold has its own band.
 - **A minimum stay of 4 seconds** in a state before it changes.
+- **CPU is averaged over about 6 seconds** before it can change the animation, so one brief spike doesn't set the pets rolling. The stats card still shows the live reading.
 
 Getting *worse* is the exception. When the situation escalates, say from moderate load to a hot GPU, the pets react immediately. 
 
