@@ -47,7 +47,7 @@ Verified on Windows, 2026-12-03 (after WP5 code and the first-Mac-run fixes):
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 64 s) | **296 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **300 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
@@ -163,10 +163,14 @@ tools/frame_qa.py         art QA gate
   `sequence_finished`; it never reverts on its own.
 - **State machine.** Ten states. Priority ladder, first match wins: `blocked-grumpy`
   (temp or swap) → `running-playful-jump` (CPU or RAM high) → sleep rows (idle ≥ 60 s dozy /
-  ≥ 900 s deep sleep, both gated on CPU not moderate) → `running-playful-roll` (CPU moderate)
-  → `working-together` (sustained input) → `idle-attentive` (unconditional default).
+  ≥ 900 s deep sleep, both gated on CPU not moderate) → `working-together` (sustained input)
+  → `running-playful-roll` (CPU moderate) → `idle-attentive` (unconditional default).
+  `working-together` outranks the moderate roll since 2026-12 (typing in a browser alone holds
+  a Mac at ~30 % CPU); heavy load and alarms still outrank it.
   Every numeric gate is a **Schmitt band** (`config.BAND_*`: CPU-high 80/70, RAM-high 85/80,
-  CPU-moderate 20/14, swap 30/22, temp 80/75) plus `MIN_STATE_DWELL_MS = 4000`; escalations
+  CPU-moderate 20/14, swap 30/22, temp 80/75); the two CPU bands see the mean of the last
+  `CPU_SMOOTHING_SAMPLES = 4` readings (~6 s), the card and the ready-pleased latch see raw
+  readings. Plus `MIN_STATE_DWELL_MS = 4000`; escalations
   (by `PRIORITY`) bypass dwell. Timed **overrides** (poke menu, greeting, flourishes) expire on
   a single-shot timer that re-arms if it fires early. `ready-pleased` fires from a latch:
   CPU ≥ 60 % for ≥ 8 s, then ≤ 20 % for 2 samples. **Idle flourishes** every ~5 min ± 30 s,
@@ -258,7 +262,7 @@ tools/frame_qa.py         art QA gate
 | 6 | `needs-input-sad` | 8 | **no automatic trigger** — tray "Poke the pets" only |
 | 7 | `running-busy-play` | 8 | one-shot flourish (`loop: false`, holds last frame) |
 | 8 | `ready-pleased` | 8 | CPU spike (≥ 60 % for ≥ 8 s) then calm; also click/drag greeting |
-| 9 | `working-together` | 8 | sustained keyboard/mouse activity, calm system |
+| 9 | `working-together` | 8 | sustained keyboard/mouse activity, no heavy load or alarm (outranks the moderate roll) |
 
 ## Asset pipeline
 
