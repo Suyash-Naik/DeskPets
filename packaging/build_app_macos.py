@@ -33,6 +33,7 @@ def command() -> list[str]:
     ver = version()
     cmd = [
         sys.executable, "-m", "nuitka", "--mode=app", "--assume-yes-for-downloads",
+        "--update-check=info",  # the lockfile picks the Nuitka version, not its update check
         "--enable-plugin=pyqt6", "--nofollow-import-to=numpy",
         f"--output-dir={DIST}", f"--output-folder-name={APP_NAME}", f"--output-filename={APP_NAME}",
         f"--macos-app-name={APP_NAME}", f"--macos-signed-app-name={BUNDLE_ID}",
