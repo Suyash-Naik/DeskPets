@@ -219,7 +219,11 @@ class MacOSBackend(PlatformBackend):
         """Accessory activation policy: no Dock icon, no app menu bar. Main thread. Never raises."""
         try:
             app = AppKit.NSApplication.sharedApplication()
-            if not app.setActivationPolicy_(NSApplicationActivationPolicyAccessory):
+            ok = app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+            # A bundle built with LSUIElement is already an accessory; the call can then
+            # report failure although the policy is what we wanted.
+            current = getattr(app, "activationPolicy", lambda: None)()
+            if not ok and current != NSApplicationActivationPolicyAccessory:
                 log.warning("macOS refused the accessory activation policy; "
                             "the app will show a Dock icon")
         except Exception:  # noqa: BLE001

@@ -23,6 +23,12 @@ from pathlib import Path
 
 from build_exe import ATLAS, DIST, EXCLUDED, ROOT, version
 
+# pyobjc imports plistlib -> xml.parsers.expat at load time. With `xml` excluded the macOS backend
+# fails to import and the app silently degrades to NullBackend (no click-through, no idle time,
+# panel hides on app switch). Everything else in EXCLUDED is safe.
+MAC_KEEP = ("xml",)
+EXCLUDED_MAC = tuple(n for n in EXCLUDED if n not in MAC_KEEP)
+
 APP_NAME = "DeskPets"
 BUNDLE_ID = "com.suyashnaik.deskpets"
 ICON = ROOT / "packaging" / "DeskPets.icns"
@@ -42,7 +48,7 @@ def command() -> list[str]:
         "--include-package=src",
     ]
     cmd += [f"--include-data-files={ROOT / 'assets' / name}=assets/{name}" for name in ATLAS]
-    cmd += [f"--nofollow-import-to={name}" for name in EXCLUDED]
+    cmd += [f"--nofollow-import-to={name}" for name in EXCLUDED_MAC]
     cmd.append(str(ROOT / "packaging" / "deskpets.py"))
     return cmd
 
@@ -73,7 +79,13 @@ def main() -> int:
     if not binary.is_file():
         raise SystemExit(f"{binary} is missing")
 
-    run([str(binary), "--validate"])  # atlas found inside the bundle, decoded, PASS
+    # Atlas found inside the bundle, decoded, PASS -- and the macOS backend actually loaded.
+    out = subprocess.run([str(binary), "--validate"], cwd=ROOT, check=True,
+                         capture_output=True, text=True).stdout
+    print(out)
+    if "platform backend: macos" not in out:
+        raise SystemExit("frozen app did not load the macOS backend (see 'platform backend:' "
+                         "line above); a missing stdlib module is the usual cause")
     run(["codesign", "--verify", "--deep", "--strict", str(bundle)])
 
     archive = DIST / f"{APP_NAME}-{version()}-macos-{ARCH}.zip"

@@ -206,8 +206,10 @@ def test_macos_bundle_ships_the_atlas_and_no_dock_icon() -> None:
     for name in mac.ATLAS:
         assert any(a.startswith("--include-data-files=") and a.endswith(f"=assets/{name}")
                    for a in cmd), name
-    for name in mac.EXCLUDED:
+    for name in mac.EXCLUDED_MAC:
         assert f"--nofollow-import-to={name}" in cmd
+    # pyobjc needs xml (plistlib); excluding it silently disables the whole macOS backend.
+    assert "--nofollow-import-to=xml" not in cmd
     assert f"--macos-app-icon={mac.ICON}" in cmd
     assert not any(a.startswith("--windows-") for a in cmd)
 
