@@ -115,6 +115,8 @@ pixi run -e dev test -m "not windows"          # skip tests needing a real HWND 
 pixi lock                                      # re-solve all four platforms after editing pixi.toml
 pixi run -e build build-exe                    # Nuitka freeze -> dist/deskpets.dist/ (needs MSVC build tools)
 pixi run -e build build-installer              # freeze + Inno Setup -> dist/DeskPets-Setup-<version>.exe
+pixi run -e build build-app                    # macOS only: ad-hoc-signed dist/DeskPets.app + zip per chip (needs Xcode CLT)
+pixi run make-icons                            # re-render packaging/DeskPets.icns + deskpets.png from the atlas (Pillow)
 pixi run check                                 # frame QA over every art sequence (exit 1 = blocked)
 pixi run check <Sequence> [--json] [-v]
 pixi run qa                                    # frame QA notebook in JupyterLab
@@ -345,6 +347,11 @@ Live version: `pixi run check`. Last recorded in `AGENTS.md` (2026-09-14):
 - `packaging/`: `build_exe.py` (Nuitka, strict exclusions, atlas JSON+PNG only), `build_installer.py`,
   `DeskPets.iss` (Inno Setup: per-user, Start Menu, uninstaller, opt-in autostart, "launch now"
   unticked), `deskpets.py` (launcher), `DeskPets.ico`, `VM-TESTING.md` (Hyper-V test guide).
+- macOS (WP6, written, not yet run on a Mac): `build_app_macos.py` (Nuitka `--mode=app`,
+  `--macos-app-mode=ui-element`, ad-hoc signed by Nuitka; runs the built binary with `--validate`,
+  `codesign --verify`, `ditto` zip `DeskPets-<ver>-macos-<arch>.zip`). It reuses `ATLAS`/`EXCLUDED` from
+  `build_exe.py`. `DeskPets.icns` and `deskpets.png` (Linux, 256 px) are rendered from the `ready-pleased` frame
+  by `make_icons.py` and committed. `config.app_root()` falls back to `Contents/Resources` in a bundle.
 - **Frozen paths:** use `config.app_root()` / `resource_path()` (exe directory when frozen), never
   the working directory. The version lives in `src/__init__.py` and `pixi.toml` (a test keeps them equal).
 - **No numpy at runtime.** Sprite content bounds are pure Python (`sprite_loader._content_rect`).

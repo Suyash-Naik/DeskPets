@@ -21,6 +21,7 @@ numpy = ">=2.5.3,<3"
 [tasks]
 qa = "jupyter lab tools/frame_qa.ipynb"
 check = "python tools/frame_qa.py"
+make-icons = { cmd = "python packaging/make_icons.py", description = "Render packaging/DeskPets.icns and deskpets.png from the atlas (needs Pillow)" }
 
 # ---------------------------------------------------------------------------
 # `pets` feature: the runtime environment for the desktop pet itself.
@@ -117,6 +118,12 @@ description = "Freeze DeskPets into dist/deskpets.dist (Nuitka standalone, windo
 cmd = "python packaging/build_installer.py"
 depends-on = ["build-exe"]
 description = "Build the exe, then the Inno Setup installer and its SHA256SUMS"
+
+# macOS: an ad-hoc-signed, unnotarized DeskPets.app zipped per chip (WP6). Run on the Mac whose
+# architecture you are building for; needs the Xcode Command Line Tools.
+[feature.build.target.osx.tasks.build-app]
+cmd = "python packaging/build_app_macos.py"
+description = "Freeze DeskPets.app (Nuitka, ad-hoc signed), validate it, zip it for this Mac's chip"
 
 # ---------------------------------------------------------------------------
 # Environments.
