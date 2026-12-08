@@ -97,7 +97,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/nuitka-4.4-py314he867622_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/nuitka-4.4.1-py314he867622_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openldap-2.7.2-hbc21106_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.6.5-h781a0a9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/patchelf-0.19.3-hee9eb32_0.conda
@@ -260,7 +260,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-21.1.8-h8c1e6b9_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/mpg123-1.33.7-h8d168ca_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/ncurses-6.6-hcc0dc9a_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/nuitka-4.4-py314h64eba5a_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/nuitka-4.4.1-py314h64eba5a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openh264-2.7.0-h29fea0d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openldap-2.6.13-h2f5043c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openssl-3.6.5-h332eb6d_0.conda
@@ -408,7 +408,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-21.1.8-hdb3d66b_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mpg123-1.33.7-h0e3f465_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/ncurses-6.6-he64c551_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/nuitka-4.4-py314h2a803e2_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/nuitka-4.4.1-py314h2a803e2_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openh264-2.7.0-hf8510ef_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openldap-2.6.13-hf7f56bc_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openssl-3.6.5-h55eecbc_0.conda
@@ -491,7 +491,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/libvulkan-loader-1.4.363.0-h477610d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/libwebp-base-1.6.0-h4d5522a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-h6590445_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/nuitka-4.4-py314h3c1c135_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/nuitka-4.4.1-py314h3c1c135_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/openssl-3.6.5-hf411b9b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/pcre2-10.49-h8466c1e_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/pixman-0.46.4-h5112557_3.conda
@@ -3827,9 +3827,9 @@ packages:
   license: X11 AND BSD-3-Clause
   size: 911196
   timestamp: 1786355078102
-- conda: https://conda.anaconda.org/conda-forge/linux-64/nuitka-4.4-py314he867622_0.conda
-  sha256: b4a76146a4b764790975c41e478d5245f7e1c0906c3ffd5c708ea5758b343f28
-  md5: 79763493e19242e140a931c432a7646f
+- conda: https://conda.anaconda.org/conda-forge/linux-64/nuitka-4.4.1-py314he867622_0.conda
+  sha256: 1c25f3de42ea5d33643f16d92f77ba9d997a8e40fd95eda0602b523e93f034ae
+  md5: 0d2f88854be78a06fef7a6e94bee1675
   depends:
   - __glibc >=2.17,<3.0.a0
   - c-compiler
@@ -3841,8 +3841,9 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: Apache
-  size: 5495849
-  timestamp: 1795698196122
+  run_exports: {}
+  size: 5530472
+  timestamp: 1796406702010
 - conda: https://conda.anaconda.org/conda-forge/linux-64/numba-0.68.1-py314hf3b331d_1.conda
   sha256: 44e58df9b2e437a23a93b05cb1d5314a350cd21152b15ec30f68083ff9810228
   md5: fddd080d7676cf8d16ea3a770091b0c5
@@ -8742,9 +8743,9 @@ packages:
   license: X11 AND BSD-3-Clause
   size: 834865
   timestamp: 1786356957789
-- conda: https://conda.anaconda.org/conda-forge/osx-64/nuitka-4.4-py314h64eba5a_0.conda
-  sha256: 44d4dfd7109c279a229ff8ae966e3154f539f7682e55f080ca58f280ae98e191
-  md5: 1b7c159f8bfe2ce7b043059c29095cb1
+- conda: https://conda.anaconda.org/conda-forge/osx-64/nuitka-4.4.1-py314h64eba5a_0.conda
+  sha256: f203f5db02d5ec06db1a492e79bf8b3516e416b0dd3a28124703724e8ece555e
+  md5: 4ed7f8ddc894e225d86ad4494c22fdec
   depends:
   - __osx >=11.0
   - c-compiler
@@ -8754,8 +8755,9 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: Apache
-  size: 5511421
-  timestamp: 1795698667836
+  run_exports: {}
+  size: 5539623
+  timestamp: 1796407174470
 - conda: https://conda.anaconda.org/conda-forge/osx-64/numba-0.68.1-py314h967db88_1.conda
   sha256: feb77f1f07268b439c519480686d5a5a67ab5f9dde13bf6c82898f54c9773781
   md5: 4d7d60cc05f3c256c652d6527f7bb33c
@@ -11364,9 +11366,9 @@ packages:
   license: X11 AND BSD-3-Clause
   size: 804298
   timestamp: 1786355189145
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/nuitka-4.4-py314h2a803e2_0.conda
-  sha256: 26c9ee2ed61bd93662f6451af8f9267f0dd590f7213eb720e05a84ec1eb8c6f9
-  md5: 63fa8bae221a63b0d65ad6eedd5b6935
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/nuitka-4.4.1-py314h2a803e2_0.conda
+  sha256: d157879ffb102e1a6d503e3f60ea888a02b318fa28410cf7130f3b328f1c3732
+  md5: dbad502c0828ad426196201df308ec4e
   depends:
   - __osx >=11.0
   - c-compiler
@@ -11376,8 +11378,9 @@ packages:
   - python_abi 3.14.* *_cp314
   license: Apache-2.0
   license_family: Apache
-  size: 5521878
-  timestamp: 1795698198595
+  run_exports: {}
+  size: 5526924
+  timestamp: 1796406704589
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/numba-0.68.1-py314h4d2e3ef_1.conda
   sha256: 908bf2042d00fba15d670c3e3834048e12d6b4329425c35b676e10309ccefab3
   md5: dc7f014da7d1395d1da162467743f7f7
@@ -13167,9 +13170,9 @@ packages:
   license_family: APACHE
   size: 249689
   timestamp: 1794480661278
-- conda: https://conda.anaconda.org/conda-forge/win-64/nuitka-4.4-py314h3c1c135_0.conda
-  sha256: 519f71e35c032e2df56f5c7815224d2b03bf0c7522159c876a62681e0f8365a2
-  md5: a638fb3b16a4a2e6dbfdcd1d149d5d1a
+- conda: https://conda.anaconda.org/conda-forge/win-64/nuitka-4.4.1-py314h3c1c135_0.conda
+  sha256: e47ca97a06d5bf31afd855efe1c1a5cd6e3b6ae55a2f2c8e957a5d520830dbfa
+  md5: 951b9b31580f072b2f8b60af3255df7a
   depends:
   - c-compiler
   - ordered-set
@@ -13180,8 +13183,9 @@ packages:
   - vc14_runtime >=14.52.37029
   license: Apache-2.0
   license_family: Apache
-  size: 6390317
-  timestamp: 1795698252449
+  run_exports: {}
+  size: 6354146
+  timestamp: 1796406759371
 - conda: https://conda.anaconda.org/conda-forge/win-64/numba-0.68.1-py314hb98de8c_1.conda
   sha256: 178eba70b2afead6e6d4d1ae5a972fef068fd5af99f5805eed58a0bcb3301dcb
   md5: 6ef95f19b2e714a6947f0157511b8e77

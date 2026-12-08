@@ -235,6 +235,11 @@ class PetApp(QObject):
 
     def _on_reset_position(self) -> None:
         self._pet.reset_position()
+        # The pet may be hidden (e.g. an NSPanel that hid on app switch): bring it back too.
+        self._pet.show()
+        self._pet.raise_()
+        if self._tray is not None:
+            self._tray.set_pet_visible_checked(True)
         self._save()
 
     def _greet(self) -> None:
@@ -332,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.validate:
         report = validate_atlas()
         print(report.render())
+        print(f"platform backend: {platform_seam.backend_name()}")
         return 0 if report.ok else 1
 
     # Must precede QApplication: Qt reads QT_QPA_PLATFORM once, at construction. The backend
