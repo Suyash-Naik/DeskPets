@@ -34,6 +34,7 @@ def command(console: bool) -> list[str]:
     ver = version()
     cmd = [
         sys.executable, "-m", "nuitka", "--standalone", "--assume-yes-for-downloads",
+        "--update-check=info",  # the lockfile picks the Nuitka version, not its update check
         "--enable-plugin=pyqt6", "--nofollow-import-to=numpy",
         f"--output-dir={DIST}", "--output-filename=DeskPets.exe",
         f"--windows-console-mode={'force' if console else 'disable'}",

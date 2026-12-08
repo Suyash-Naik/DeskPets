@@ -104,7 +104,10 @@ python = ">=3.14.7,<3.15"
 pyqt6 = ">=6.8.1,<7"
 psutil = ">=7.0.0"
 nvidia-ml-py = ">=13.610.43,<14"
-nuitka = "*"
+# Pinned to the newest conda-forge build so every OS freezes with the same Nuitka. A newer
+# PyPI-only release makes Nuitka print an "outdated" notice; the build scripts pass
+# --update-check=info so it stays informational (the lockfile, not PyPI, picks the version).
+nuitka = ">=4.4.1,<5"
 
 [feature.build.target.osx.dependencies]
 pyobjc-framework-cocoa = ">=13.1,<14"
