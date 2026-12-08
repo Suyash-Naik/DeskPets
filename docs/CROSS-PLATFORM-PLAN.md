@@ -382,18 +382,18 @@ Automated, every PR: CI matrix green on four runners; Windows full suite locally
 
 Manual checklist, run on Windows (regression), each Mac, Linux X11 and Linux Wayland:
 
-- [ ] `pixi run -e pets pets --demo` plays every row; background transparent; no Dock/taskbar entry.
-- [ ] Drag works only on opaque pixels; click pins the card and greets.
-- [ ] Position persists across restart; settings file is in the OS-correct directory.
-- [ ] Hover card shows after 250 ms, anchors below, flips above at screen edges.
-- [ ] Tray menu: every item works; Poke submenu greys missing rows.
-- [ ] Click-through ON: clicks reach the app underneath (test on a text editor); tray turns it OFF.
-- [ ] Always-on-top toggle off/on keeps click-through state.
-- [ ] macOS: pet stays visible when switching apps, Spaces, and over a full-screen app.
-- [ ] Hands off for 60 s → `waiting-dozy`; typing for a few seconds → `working-together`.
-- [ ] Pomodoro finish plays the ping and holds `ready-pleased`.
-- [ ] At rest the pet idles in `idle-attentive` (no false jump/grumpy).
-- [ ] Frozen artifact: `--validate` passes from the built app; app launches from the OS launcher.
+- [x] `pixi run -e pets pets --demo` plays every row; background transparent; no Dock/taskbar entry.
+- [x] Drag works only on opaque pixels; click pins the card and greets.
+- [x] Position persists across restart; settings file is in the OS-correct directory.
+- [x] Hover card shows after 250 ms, anchors below, flips above at screen edges.
+- [x] Tray menu: every item works; Poke submenu greys missing rows.
+- [x] Click-through ON: clicks reach the app underneath (test on a text editor); tray turns it OFF.
+- [?] Always-on-top toggle off/on keeps click-through state.
+- [x] macOS: pet stays visible when switching apps, Spaces, and over a full-screen app.
+- [x] Hands off for 60 s → `waiting-dozy`; typing for a few seconds → `working-together`.
+- [x] Pomodoro finish plays the ping and holds `ready-pleased`.
+- [x] At rest the pet idles in `idle-attentive` (no false jump/grumpy).
+- [x] Frozen artifact: `--validate` passes from the built app; app launches from the OS launcher.
 
 ## 8. Known risks and fallbacks
 
