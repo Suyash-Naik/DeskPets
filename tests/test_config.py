@@ -254,6 +254,19 @@ def test_app_root_when_frozen_is_the_executable_directory(tmp_path: Path) -> Non
     assert config.app_root(frozen=True, executable=exe) == exe.parent.resolve()
 
 
+def test_app_root_in_a_macos_bundle_finds_assets_beside_or_in_resources(tmp_path: Path) -> None:
+    """A .app keeps the binary in Contents/MacOS; the atlas may sit beside it or in Resources."""
+    contents = tmp_path / "DeskPets.app" / "Contents"
+    exe = contents / "MacOS" / "DeskPets"
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    (contents / "Resources" / "assets").mkdir(parents=True)
+    assert config.app_root(frozen=True, executable=exe) == (contents / "Resources").resolve()
+
+    (exe.parent / "assets").mkdir()  # beside the binary wins, as on Windows and Linux
+    assert config.app_root(frozen=True, executable=exe) == exe.parent.resolve()
+
+
 def test_app_root_ignores_the_working_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     expected = config.app_root(frozen=False)
     monkeypatch.chdir(tmp_path)

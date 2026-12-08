@@ -9,8 +9,8 @@ Every test that guards a specific historical bug says so in its docstring — wh
 ## Running it
 
 ```powershell
-pixi run test                       # everything: 310 tests, ~60 s
-pixi run test -m "not slow"         # the fast subset: 275 tests, ~6 s. Use this while editing.
+pixi run test                       # everything: 314 tests, ~60 s
+pixi run test -m "not slow"         # the fast subset: 279 tests, ~6 s. Use this while editing.
 pixi run test tests/test_state_machine.py          # one module
 pixi run test -k hysteresis                        # one test, by name fragment
 pixi run test -v                                   # names rather than dots
@@ -184,7 +184,7 @@ tests/
   test_stats_card.py     row-set policy, copy degradation, anchoring, visibility
   test_tray.py           the menu telling the truth; icon construction
   test_integration.py    the real PetApp: wiring, greeting, --validate
-  test_packaging.py      pixi.toml's environment contract (not a source module)
+  test_packaging.py      pixi.toml's environment contract, the macOS build command and the committed icons
 ```
 
 ---

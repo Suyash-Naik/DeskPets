@@ -33,12 +33,18 @@ def app_root(*, frozen: bool | None = None, executable: str | os.PathLike[str] |
     Any thread. A frozen build (PyInstaller sets ``sys.frozen``; Nuitka sets the module-level
     ``__compiled__``) has no source tree and ``__file__`` is not a reliable anchor, so the
     install directory is taken from the executable instead -- never from the working directory.
+    In a macOS ``.app`` the executable sits in ``Contents/MacOS``; if ``assets/`` is not beside
+    it, ``Contents/Resources`` is used when it holds ``assets/`` (where some freezers put data).
     The keyword arguments exist so tests can exercise both modes without freezing anything.
     """
     if frozen is None:
         frozen = bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
     if frozen:
-        return Path(executable if executable is not None else sys.executable).resolve().parent
+        exe_dir = Path(executable if executable is not None else sys.executable).resolve().parent
+        resources = exe_dir.parent / "Resources"
+        if not (exe_dir / "assets").is_dir() and (resources / "assets").is_dir():
+            return resources
+        return exe_dir
     return Path(__file__).resolve().parent.parent
 
 
