@@ -142,6 +142,15 @@ class PlatformBackend(ABC):
         """
         return None
 
+    def memory_pressure_percent(self) -> float | None:
+        """The OS's own memory-pressure verdict as 0-100, or ``None`` to use swap percent.
+
+        Default ``None``: on Windows and Linux "percent of swap in use" is a fair paging
+        signal. macOS overrides it, because its swap file grows on demand and the percentage
+        is high on an idle machine. **Telemetry worker thread**; must be thread-safe.
+        """
+        return None
+
     def play_ping(self) -> bool:
         """Play a short, non-blocking notification sound. Default: unimplemented, ``False``.
 
@@ -225,22 +234,12 @@ class NullBackend(PlatformBackend):
 
 
 # ---------------------------------------------------------------------------
-# Porting notes -- deliberately NOT implemented (contract: Windows only in Phase 1).
+# Porting notes for the backend not yet written (macOS is implemented in macos.py).
 #
-# A future contributor should not have to rediscover which API to reach for. Neither of these
-# is reachable through Qt; both need the native handle from `native_handle(widget)`.
+# The plan (docs/CROSS-PLATFORM-PLAN.md WP7) uses Qt's WindowTransparentForInput ("qt-flag")
+# for Linux click-through; the native fallback, if a window manager ignores it, is below.
 #
-# macOS -- src/core/platform/macos.py, via pyobjc (`pixi add --feature pets pyobjc-framework-Cocoa`):
-#   `int(widget.winId())` is an NSView*, not an NSWindow. Wrap and walk up:
-#       view = objc.objc_object(c_void_p=handle)
-#       window = view.window()                     # NSWindow, or nil before the view is mapped
-#       window.setIgnoresMouseEvents_(enabled)     # the click-through switch
-#   Notes: `window()` is nil until the window is on screen, so apply it after show();
-#   NSWindow calls are main-thread only, unlike this seam's Windows implementation.
-#   Idle time is a separate API: CGEventSourceSecondsSinceLastEventType(
-#       kCGEventSourceStateCombinedSessionState, kCGAnyInputEventType) -- already in seconds.
-#
-# Linux/X11 -- src/core/platform/x11.py, via the XFixes extension (python-xlib or ctypes):
+# Linux/X11 -- via the XFixes extension (ctypes):
 #   Input pass-through is an empty *input shape*, not a property:
 #       region = XFixesCreateRegion(display, None, 0)                   # empty region
 #       XFixesSetWindowShapeRegion(display, win, ShapeInput, 0, 0, region)

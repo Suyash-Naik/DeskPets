@@ -133,8 +133,8 @@ def test_get_idle_seconds_is_thread_safe() -> None:
 def test_the_backend_matches_this_os_or_degrades_with_a_reason() -> None:
     """Each OS gets its own backend; until its port lands it is `null`, and says why."""
     name = seam.backend_name()
-    if EXPECTED_BACKEND == "windows":
-        assert name == "windows"
+    if EXPECTED_BACKEND in ("windows", "macos"):
+        assert name == EXPECTED_BACKEND, seam.unsupported_reason()
     else:
         assert name in (EXPECTED_BACKEND, "null"), name
     if name == "null":
@@ -224,6 +224,34 @@ def test_hook_wrappers_never_raise(monkeypatch: pytest.MonkeyPatch,
         assert seam.prepare_app() is None
         assert seam.prepare_window(_StubWidget(1234)) is False
         assert isinstance(seam.config_base(), Path)
+
+
+@pytest.mark.parametrize(("raw", "expected"),
+                         [(None, None), (0, 0.0), (50, 50.0), (100.0, 100.0),
+                          (-1.0, None), (101.0, None), (float("nan"), None)])
+def test_memory_pressure_wrapper_passes_only_sane_values(monkeypatch, raw, expected) -> None:
+    class _Backend(NullBackend):
+        def memory_pressure_percent(self):  # noqa: ANN202
+            return raw
+
+    monkeypatch.setattr(seam, "_BACKEND", _Backend("scratch"))
+    assert seam.memory_pressure_percent() == expected
+
+
+def test_memory_pressure_wrapper_never_raises(monkeypatch, caplog) -> None:
+    class _Backend(NullBackend):
+        def memory_pressure_percent(self):  # noqa: ANN202
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(seam, "_BACKEND", _Backend("scratch"))
+    with caplog.at_level(logging.CRITICAL, logger="src.core.platform"):
+        assert seam.memory_pressure_percent() is None
+
+
+def test_memory_pressure_defaults_to_none_so_swap_percent_is_used() -> None:
+    assert NullBackend("scratch").memory_pressure_percent() is None
+    if seam.backend_name() in ("windows", "null"):
+        assert seam.memory_pressure_percent() is None
 
 
 def test_prepare_window_without_a_native_handle_is_false(monkeypatch: pytest.MonkeyPatch,

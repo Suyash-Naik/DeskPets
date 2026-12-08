@@ -25,18 +25,29 @@ Art production and atlas packing are finished: the atlas is in `assets/`.
 **v0.1.1 is released** as a Windows installer (`DeskPets-Setup-0.1.1.exe`, unsigned) on GitHub
 Releases, with a docs site at suyashnaik.com/DeskPets. See *Packaging and release* and *Next goals*.
 
-**Cross-platform port: groundwork done (Group A of the plan), backends not built.** The lockfile
-solves for `win-64`, `osx-arm64`, `osx-64` and `linux-64`; the platform seam has the hooks the
-macOS and Linux backends need (see *Platform seam*); a CI matrix runs the fast suite on all four.
-On macOS and Linux the app still runs on `NullBackend` (no click-through, no idle-driven sleep
-rows) until WP5 (macOS) and WP7 (Linux) land. Nothing beyond that has been run on a Mac or Linux box.
+**Cross-platform port: groundwork merged (Group A), macOS backend code written (WP5), not yet
+verified on a Mac.** The lockfile solves for `win-64`, `osx-arm64`, `osx-64` and `linux-64`; the
+platform seam has the hooks the backends need (see *Platform seam*); a CI matrix runs the fast
+suite on all four (green on all four after Group A). `src/core/platform/macos.py` exists and is
+selected on `darwin`; its logic is tested on every OS against fake pyobjc modules, and its real
+tests run on CI's macOS runners. It is **not built** in the plan §7 sense until the manual
+checklist passes on the Apple Silicon and Intel Macs. Linux still runs on `NullBackend` (no
+click-through, no idle-driven sleep rows) until WP7.
 
-Verified on Windows, 2026-11-27 (after the groundwork):
+First Mac run (2026-12-03, `--debug` log) found three bugs, now fixed: disk usage read the
+hard-coded `C:/` (now `config.DISK_USAGE_PATH`, the home directory's volume); the pets sat in
+`blocked-grumpy` at rest because macOS swap percent is high on an idle machine (the swap gate now
+takes `platform.memory_pressure_percent()` when the backend has one: macOS maps
+`kern.memorystatus_vm_pressure_level` 1/2/4 → 0/50/100); and the card asked Qt for a missing
+Windows font, costing ~260 ms of alias lookup (`_overlay.ui_font_families()` filters to installed
+families).
+
+Verified on Windows, 2026-12-03 (after WP5 code and the first-Mac-run fixes):
 
 | Check | Result |
 | --- | --- |
 | `pixi run -e pets python -m src.main --validate` | `PASS (0 block, 0 warn)` — 1920×2080, 82 frames in 10 animations |
-| `pixi run -e dev test` (full, 64 s) | **257 passed, 1 skipped** (the skip is a tray test that needs an atlas missing a row) |
+| `pixi run -e dev test` (full, 64 s) | **300 passed, 10 skipped** (9 real-macOS tests; 1 tray test that needs an atlas missing a row) |
 
 Config constants that were tuned after the spec table, and are pinned at their current values in
 the tests: `IDLE_DOZY_S = 60` (was 5 min), `CPU_MODERATE_MIN = 1.0` (not read anywhere in `src/`;
@@ -52,7 +63,7 @@ The repo **is** `git init`-ed (`main`). The `--demo` flag is committed.
 | Language | Python 3.14 (`>=3.14.7,<3.15`, pinned in `pixi.toml`) |
 | GUI | PyQt6 `>=6.8.1,<7` — frameless, `WA_TranslucentBackground`, always-on-top, `Qt.Tool`, click-through via the platform seam |
 | Metrics | `psutil >=7.0.0` (CPU/RAM/swap/disk/battery), `nvidia-ml-py >=13.610.43` (NVIDIA GPU load/VRAM/temp) |
-| Platform APIs | Confined to `src/core/platform/`. **Built:** Windows `ctypes` (`GetLastInputInfo`, ex-style get/set). **Planned:** macOS `pyobjc-framework-cocoa`/`-quartz` (WP5, already in the lock); Linux Qt `WindowTransparentForInput` + X11/DBus idle (WP7) |
+| Platform APIs | Confined to `src/core/platform/`. **Built:** Windows `ctypes` (`GetLastInputInfo`, ex-style get/set). **Written, awaiting Mac verification:** macOS `pyobjc-framework-cocoa`/`-quartz` (`macos.py`). **Planned:** Linux Qt `WindowTransparentForInput` + X11/DBus idle (WP7) |
 | Sprites | Atlas PNG decoded and sliced with Qt's own `QImage` — **Pillow is not a runtime dependency** |
 | Frame QA | `tools/frame_qa.py` (checks) + `tools/frame_qa.ipynb` (napari review) |
 | Tests | pytest `>=9.1.1`, `pytest.ini`, markers `slow` / `windows` / `macos` / `linux` |
@@ -67,7 +78,7 @@ from source via pixi or use an ad-hoc-signed, unnotarized `.app` (plan WP6).
 | OS | Status |
 | --- | --- |
 | Windows 10/11 x64 | **Supported**, released (v0.1.1) |
-| macOS arm64 / x86_64 | Envs install and CI runs the tests; backend **not built** (WP5–WP6) |
+| macOS arm64 / x86_64 | Envs install and CI runs the tests; backend written (WP5), hardware checklist and packaging pending (WP6) |
 | Linux x86_64 (X11, Wayland via XWayland) | Envs install and CI runs the tests; backend **not built** (WP7–WP8) |
 
 Environment manager is [pixi](https://pixi.sh) via `pixi.toml` — not venv, bare pip, conda, or
@@ -104,6 +115,8 @@ pixi run -e dev test -m "not windows"          # skip tests needing a real HWND 
 pixi lock                                      # re-solve all four platforms after editing pixi.toml
 pixi run -e build build-exe                    # Nuitka freeze -> dist/deskpets.dist/ (needs MSVC build tools)
 pixi run -e build build-installer              # freeze + Inno Setup -> dist/DeskPets-Setup-<version>.exe
+pixi run -e build build-app                    # macOS only: ad-hoc-signed dist/DeskPets.app + zip per chip (needs Xcode CLT)
+pixi run make-icons                            # re-render packaging/DeskPets.icns + deskpets.png from the atlas (Pillow)
 pixi run check                                 # frame QA over every art sequence (exit 1 = blocked)
 pixi run check <Sequence> [--json] [-v]
 pixi run qa                                    # frame QA notebook in JupyterLab
@@ -127,8 +140,8 @@ src/
     animator.py           drift-compensated per-frame QTimer player
     state_machine.py      metrics -> state: ladder, Schmitt bands, dwell, overrides, flourishes
     telemetry.py          worker-thread metrics sampling + 250 ms input sub-sampler
-    platform/             OS seam: base.py (ABC + NullBackend + hooks), windows.py (ctypes), __init__.py
-                          (macos.py / linux.py: planned, WP5 / WP7)
+    platform/             OS seam: base.py (ABC + NullBackend + hooks), windows.py (ctypes), macos.py (pyobjc),
+                          __init__.py (linux.py: planned, WP7)
   ui/
     _overlay.py           shared frameless/translucent/on-top flag recipe
     pet_window.py         overlay window, alpha-aware drag, click-through, position persistence
@@ -152,10 +165,14 @@ tools/frame_qa.py         art QA gate
   `sequence_finished`; it never reverts on its own.
 - **State machine.** Ten states. Priority ladder, first match wins: `blocked-grumpy`
   (temp or swap) → `running-playful-jump` (CPU or RAM high) → sleep rows (idle ≥ 60 s dozy /
-  ≥ 900 s deep sleep, both gated on CPU not moderate) → `running-playful-roll` (CPU moderate)
-  → `working-together` (sustained input) → `idle-attentive` (unconditional default).
+  ≥ 900 s deep sleep, both gated on CPU not moderate) → `working-together` (sustained input)
+  → `running-playful-roll` (CPU moderate) → `idle-attentive` (unconditional default).
+  `working-together` outranks the moderate roll since 2026-12 (typing in a browser alone holds
+  a Mac at ~30 % CPU); heavy load and alarms still outrank it.
   Every numeric gate is a **Schmitt band** (`config.BAND_*`: CPU-high 80/70, RAM-high 85/80,
-  CPU-moderate 20/14, swap 30/22, temp 80/75) plus `MIN_STATE_DWELL_MS = 4000`; escalations
+  CPU-moderate 20/14, swap 30/22, temp 80/75); the two CPU bands see the mean of the last
+  `CPU_SMOOTHING_SAMPLES = 4` readings (~6 s), the card and the ready-pleased latch see raw
+  readings. Plus `MIN_STATE_DWELL_MS = 4000`; escalations
   (by `PRIORITY`) bypass dwell. Timed **overrides** (poke menu, greeting, flourishes) expire on
   a single-shot timer that re-arms if it fires early. `ready-pleased` fires from a latch:
   CPU ≥ 60 % for ≥ 8 s, then ≤ 20 % for 2 samples. **Idle flourishes** every ~5 min ± 30 s,
@@ -174,8 +191,8 @@ tools/frame_qa.py         art QA gate
   of a 1 s window, 2.2 s idle grace), measured against `QElapsedTimer`, not nominal ticks.
   `stop()` is `quit()` + `wait()`; measured 2–15 ms, second call a no-op.
 - **Input detection is non-invasive by design.** System idle-time queries only:
-  `GetLastInputInfo` on Windows (planned: `CGEventSourceSecondsSinceLastEventType` on macOS,
-  XScreenSaver / DBus idle monitors on Linux). No keyboard hook, `GetAsyncKeyState` polling, Raw
+  `GetLastInputInfo` on Windows, `CGEventSourceSecondsSinceLastEventType` on macOS (no
+  permission needed; planned on Linux: XScreenSaver / DBus idle monitors). No keyboard hook, `GetAsyncKeyState` polling, Raw
   Input, macOS event taps, or anything needing an Accessibility/Input Monitoring permission. Do
   not add any.
 - **Pet window.** 192×208 (the atlas frame box, read from JSON). Direct `paintEvent` (no
@@ -187,7 +204,9 @@ tools/frame_qa.py         art QA gate
   screen and is clamped/revalidated on monitor changes. Optional integer render scale.
 - **Click-through.** Only enabled when a tray icon exists, so there is always a way back. Who does
   the work is `platform.click_through_strategy()`: `native` (Windows: `WS_EX_TRANSPARENT` with
-  OS read-back; macOS planned: `NSWindow.ignoresMouseEvents`), `qt-flag` (Linux, planned:
+  OS read-back; macOS: `NSWindow.setIgnoresMouseEvents_` with read-back, main thread only —
+  Qt's Cocoa plugin rewrites that property on every `setWindowFlags`, which is why
+  `_apply_native_state` re-applies it), `qt-flag` (Linux, planned:
   `PetWindow` sets `Qt.WindowType.WindowTransparentForInput` through `set_flag_override`), or
   `none`. Measured on Qt 6: on a top-level, `WA_TransparentForMouseEvents` makes Qt re-add
   `WindowTransparentForInput` on every `setWindowFlags`, so the `qt-flag` path clears the attribute
@@ -225,7 +244,8 @@ tools/frame_qa.py         art QA gate
   (`192`, `208`, `8`, `9`, `74`). `NullBackend` degrades an unported OS with a single warning.
   Package-level API (callers never see a backend object): `supports_click_through`,
   `unsupported_reason`, `native_handle`, `set_click_through`, `set_always_on_top`,
-  `get_idle_seconds`, `play_ping`, plus the port hooks `click_through_strategy`,
+  `get_idle_seconds`, `play_ping`, `memory_pressure_percent` (telemetry worker; `None` = use
+  swap percent), plus the port hooks `click_through_strategy`,
   `preferred_qt_platform` (before `QApplication`), `prepare_app` (once, after it),
   `prepare_window` (after every show / flag change / screen change of the pet, and every show of
   the card), `config_base`. Every wrapper never raises; base-class defaults are no-ops, so
@@ -244,7 +264,7 @@ tools/frame_qa.py         art QA gate
 | 6 | `needs-input-sad` | 8 | **no automatic trigger** — tray "Poke the pets" only |
 | 7 | `running-busy-play` | 8 | one-shot flourish (`loop: false`, holds last frame) |
 | 8 | `ready-pleased` | 8 | CPU spike (≥ 60 % for ≥ 8 s) then calm; also click/drag greeting |
-| 9 | `working-together` | 8 | sustained keyboard/mouse activity, calm system |
+| 9 | `working-together` | 8 | sustained keyboard/mouse activity, no heavy load or alarm (outranks the moderate roll) |
 
 ## Asset pipeline
 
@@ -311,7 +331,10 @@ Live version: `pixi run check`. Last recorded in `AGENTS.md` (2026-09-14):
 12. **Not tested:** visual appearance, multi-monitor, real sustained load, long-running
     behaviour, sleep/resume, `working-together` end-to-end latency. Slow-test timing tolerances were derived from
     measurements on one machine.
-13. **macOS/Linux backends not built** (plan WP5–WP8). Groundwork is in: envs, seam hooks, CI.
+13. **macOS backend unverified on hardware; Linux backend not built** (plan WP6–WP8). macOS:
+    `macos.py` is written and CI-tested; the manual checklist, threshold calibration and the
+    `.app` build are pending. The macOS menu bar never sends a double-click, so the tray menu
+    ("Show pet", "Click-through") is the escape hatch there.
     Native Wayland is out of scope (no global window positioning); Linux will run through
     XWayland. GNOME needs the AppIndicator extension for a tray, and without a tray click-through
     stays off by design.
@@ -324,6 +347,11 @@ Live version: `pixi run check`. Last recorded in `AGENTS.md` (2026-09-14):
 - `packaging/`: `build_exe.py` (Nuitka, strict exclusions, atlas JSON+PNG only), `build_installer.py`,
   `DeskPets.iss` (Inno Setup: per-user, Start Menu, uninstaller, opt-in autostart, "launch now"
   unticked), `deskpets.py` (launcher), `DeskPets.ico`, `VM-TESTING.md` (Hyper-V test guide).
+- macOS (WP6, written, not yet run on a Mac): `build_app_macos.py` (Nuitka `--mode=app`,
+  `--macos-app-mode=ui-element`, ad-hoc signed by Nuitka; runs the built binary with `--validate`,
+  `codesign --verify`, `ditto` zip `DeskPets-<ver>-macos-<arch>.zip`). It reuses `ATLAS`/`EXCLUDED` from
+  `build_exe.py`. `DeskPets.icns` and `deskpets.png` (Linux, 256 px) are rendered from the `ready-pleased` frame
+  by `make_icons.py` and committed. `config.app_root()` falls back to `Contents/Resources` in a bundle.
 - **Frozen paths:** use `config.app_root()` / `resource_path()` (exe directory when frozen), never
   the working directory. The version lives in `src/__init__.py` and `pixi.toml` (a test keeps them equal).
 - **No numpy at runtime.** Sprite content bounds are pure Python (`sprite_loader._content_rect`).

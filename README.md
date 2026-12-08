@@ -22,7 +22,7 @@ state instead of flickering at a threshold boundary.
 | `running-playful-roll` | 8 | moderate load, CPU 20–60% |
 | `running-busy-play` | 8 | moderate load (one-shot flourish, holds its last frame) |
 | `running-playful-jump` | 10 | heavy load — CPU above 80% or RAM above 85% |
-| `working-together` | 8 | sustained keyboard or mouse activity while the system is calm |
+| `working-together` | 8 | sustained keyboard or mouse activity, unless the system is under heavy load |
 | `waiting-dozy` | 8 | no input for 1 minute |
 | `waiting-deep-sleep` | 8 | no input for 15 minutes |
 | `blocked-grumpy` | 8 | temperature above 80 °C, or heavy swap use |

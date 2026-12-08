@@ -48,6 +48,7 @@ __all__ = [
     "set_always_on_top",
     "get_idle_seconds",
     "play_ping",
+    "memory_pressure_percent",
     "click_through_strategy",
     "preferred_qt_platform",
     "prepare_app",
@@ -71,8 +72,16 @@ def _select_backend() -> PlatformBackend:
             return NullBackend(f"Windows backend failed to load: {exc}")
         return WindowsBackend()
 
-    # darwin -> macos.py and linux -> linux.py land here (docs/CROSS-PLATFORM-PLAN.md WP5/WP7),
-    # each behind the same import-failure fallback as Windows.
+    if sys.platform == "darwin":
+        try:
+            from .macos import MacOSBackend
+        except Exception as exc:  # noqa: BLE001 -- e.g. pyobjc missing from a hand-made env
+            log.warning("macOS platform backend unavailable (%s); click-through disabled", exc)
+            return NullBackend(f"macOS backend failed to load: {exc}")
+        return MacOSBackend()
+
+    # linux -> linux.py lands here (docs/CROSS-PLATFORM-PLAN.md WP7), behind the same
+    # import-failure fallback.
     return NullBackend(
         f"click-through and idle detection are not implemented for sys.platform="
         f"{sys.platform!r} yet (see docs/CROSS-PLATFORM-PLAN.md)")
@@ -88,7 +97,7 @@ def backend() -> PlatformBackend:
 
 
 def backend_name() -> str:
-    """``"windows"`` or ``"null"``. For logs and the tray tooltip. Any thread."""
+    """``"windows"``, ``"macos"`` or ``"null"``. For logs and the tray tooltip. Any thread."""
     return _BACKEND.name
 
 
@@ -171,6 +180,19 @@ def get_idle_seconds() -> float | None:
     worker thread** -- which is the only caller, once per poll. Never raises.
     """
     return _BACKEND.get_idle_seconds()
+
+
+def memory_pressure_percent() -> float | None:
+    """OS memory-pressure verdict 0-100, or ``None`` (use swap percent). Any thread. Never raises."""
+    try:
+        value = _BACKEND.memory_pressure_percent()
+    except Exception:  # noqa: BLE001
+        log.exception("memory_pressure_percent failed")
+        return None
+    if value is None:
+        return None
+    value = float(value)
+    return value if 0.0 <= value <= 100.0 else None
 
 
 def click_through_strategy() -> str:

@@ -155,3 +155,16 @@ def test_a_late_call_warns_instead_of_raising(widget: QWidget,
         apply_overlay_flags(widget)
 
     assert caplog.records, "a late call should warn"
+
+
+def test_ui_font_families_are_installed_and_never_empty(qapp: object) -> None:
+    """A missing family makes Qt populate its alias table (~260 ms on a Mac, plus a warning)."""
+    from PyQt6.QtGui import QFontDatabase
+
+    from src.ui._overlay import ui_font_families
+
+    families = ui_font_families()
+    assert families
+    installed = set(QFontDatabase.families())
+    system = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont).family()
+    assert all(f in installed or f == system for f in families), families

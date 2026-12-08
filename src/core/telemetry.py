@@ -514,7 +514,7 @@ class _TelemetryWorker(QObject):
             ram_percent=float(vm.percent),
             ram_used_bytes=int(vm.used),
             ram_total_bytes=int(vm.total),
-            swap_percent=float(sm.percent),
+            swap_percent=self._read_swap_pressure(float(sm.percent)),
             disk_percent=self._read_disk(),
             cpu_temp_c=self._read_temp(),
             gpu=self._read_gpu(),
@@ -534,9 +534,9 @@ class _TelemetryWorker(QObject):
             return self._disk_percent
         self._disk_countdown = max(0, config.DISK_SAMPLE_EVERY_N_TICKS - 1)
         try:
-            self._disk_percent = float(psutil.disk_usage(config.SYSTEM_DRIVE).percent)
+            self._disk_percent = float(psutil.disk_usage(config.DISK_USAGE_PATH).percent)
         except OSError as exc:
-            log.warning("disk usage for %s unavailable (%s)", config.SYSTEM_DRIVE, exc)
+            log.warning("disk usage for %s unavailable (%s)", config.DISK_USAGE_PATH, exc)
             self._disk_percent = None
         return self._disk_percent
 
@@ -592,6 +592,20 @@ class _TelemetryWorker(QObject):
             secs = None
         return BatterySample(percent=float(raw.percent), plugged=bool(raw.power_plugged),
                              secs_left=secs)
+
+    def _read_swap_pressure(self, psutil_swap_percent: float) -> float:
+        """The value behind ``Metrics.swap_percent`` (the ``blocked-grumpy`` memory gate).
+
+        psutil's swap-used percentage, unless the OS has a real memory-pressure signal and
+        says swap percent is not one: macOS grows its swap file on demand, so "percent of swap
+        used" sits at 60-90 % on an idle Mac and would hold the pet in ``blocked-grumpy``
+        forever. There the backend's pressure reading (0 normal / 50 warning / 100 critical)
+        is used instead. **Worker thread.** Never raises.
+        """
+        if platform_seam is None:
+            return psutil_swap_percent
+        pressure = platform_seam.memory_pressure_percent()
+        return psutil_swap_percent if pressure is None else float(pressure)
 
     def _read_idle(self) -> float | None:
         """Seconds since the last user input, or ``None``. **Worker thread.**

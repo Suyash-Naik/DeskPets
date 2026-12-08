@@ -174,3 +174,54 @@ def test_version_is_the_same_in_the_manifest_and_the_package(manifest: dict) -> 
     match = re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.MULTILINE)
     assert match, "src/__init__.py has no __version__"
     assert manifest["workspace"]["version"] == match.group(1)
+
+
+# --- macOS app bundle (WP6) ---------------------------------------------------------------------
+
+def _load_packaging_module(name: str):
+    import importlib
+    import sys
+
+    packaging_dir = str(REPO_ROOT / "packaging")
+    sys.path.insert(0, packaging_dir)
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.path.remove(packaging_dir)
+
+
+def test_macos_build_task_is_declared_only_for_macos(manifest: dict) -> None:
+    build = manifest["feature"]["build"]
+    assert "build-app" not in build.get("tasks", {}), "build-app must not be offered off macOS"
+    task = build["target"]["osx"]["tasks"]["build-app"]
+    assert "packaging/build_app_macos.py" in task["cmd"]
+
+
+def test_macos_bundle_ships_the_atlas_and_no_dock_icon() -> None:
+    """Same atlas and exclusions as the Windows exe; a UI element, so no Dock icon."""
+    mac = _load_packaging_module("build_app_macos")
+    cmd = mac.command()
+    assert "--mode=app" in cmd
+    assert "--macos-app-mode=ui-element" in cmd
+    for name in mac.ATLAS:
+        assert any(a.startswith("--include-data-files=") and a.endswith(f"=assets/{name}")
+                   for a in cmd), name
+    for name in mac.EXCLUDED_MAC:
+        assert f"--nofollow-import-to={name}" in cmd
+    # pyobjc needs xml (plistlib); excluding it silently disables the whole macOS backend.
+    assert "--nofollow-import-to=xml" not in cmd
+    assert f"--macos-app-icon={mac.ICON}" in cmd
+    assert not any(a.startswith("--windows-") for a in cmd)
+
+
+def test_committed_icons_are_valid() -> None:
+    """`pixi run make-icons` output is committed so the build never needs Pillow."""
+    icns = (REPO_ROOT / "packaging" / "DeskPets.icns").read_bytes()
+    assert icns[:4] == b"icns"
+    assert int.from_bytes(icns[4:8], "big") == len(icns), "ICNS header length disagrees with file"
+    assert b"ic10" in icns, "no 1024 px (ic10) image in the .icns"
+
+    png = (REPO_ROOT / "packaging" / "deskpets.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    assert (width, height) == (256, 256)

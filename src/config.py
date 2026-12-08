@@ -33,12 +33,18 @@ def app_root(*, frozen: bool | None = None, executable: str | os.PathLike[str] |
     Any thread. A frozen build (PyInstaller sets ``sys.frozen``; Nuitka sets the module-level
     ``__compiled__``) has no source tree and ``__file__`` is not a reliable anchor, so the
     install directory is taken from the executable instead -- never from the working directory.
+    In a macOS ``.app`` the executable sits in ``Contents/MacOS``; if ``assets/`` is not beside
+    it, ``Contents/Resources`` is used when it holds ``assets/`` (where some freezers put data).
     The keyword arguments exist so tests can exercise both modes without freezing anything.
     """
     if frozen is None:
         frozen = bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
     if frozen:
-        return Path(executable if executable is not None else sys.executable).resolve().parent
+        exe_dir = Path(executable if executable is not None else sys.executable).resolve().parent
+        resources = exe_dir.parent / "Resources"
+        if not (exe_dir / "assets").is_dir() and (resources / "assets").is_dir():
+            return resources
+        return exe_dir
     return Path(__file__).resolve().parent.parent
 
 
@@ -135,7 +141,10 @@ FIRST_SAMPLE_DELAY_MS: Final[int] = 250
 
 #: disk_usage() touches the filesystem, and the number barely moves. ~30 s cadence.
 DISK_SAMPLE_EVERY_N_TICKS: Final[int] = 20
-SYSTEM_DRIVE: Final[str] = "C:/"
+#: The volume the disk row reports: whichever one holds the user's home directory. On Windows
+#: that is normally C:, on macOS the APFS *Data* volume (``/`` is the sealed system snapshot,
+#: whose "used" figure is the OS image, not the user's files), on Linux the home partition.
+DISK_USAGE_PATH: Final[str] = str(Path.home())
 
 SAMPLE_SLOW_WARN_MS: Final[int] = 250
 
@@ -220,6 +229,15 @@ BAND_RAM_HIGH: Final[tuple[float, float]] = (85.0, 80.0)      # 5 pt: RAM moves 
 BAND_CPU_MODERATE: Final[tuple[float, float]] = (20.0, 14.0)  # 6 pt: guards idle/busy
 BAND_SWAP_HIGH: Final[tuple[float, float]] = (30.0, 22.0)
 BAND_TEMP_HIGH: Final[tuple[float, float]] = (80.0, 75.0)
+
+#: The two CPU bands (high and moderate) see the mean of the last this-many samples, not one
+#: 1.5 s reading. Measured on an Apple Silicon Mac (2026-12-04): single samples swung 15-100 %
+#: while typing in a browser and blipped past 20 % at rest, so the pet rolled for 4-7 s at a
+#: time with nothing happening and flipped working -> roll within a second. 4 samples ~ 6 s,
+#: close to Activity Monitor's own averaging. Sustained load still shows within a few seconds.
+#: The card shows the raw reading; the ready-pleased latch keeps raw samples (it has its own
+#: 8 s timing). 1 disables smoothing.
+CPU_SMOOTHING_SAMPLES: Final[int] = 4
 # idle_seconds needs no band: it steps to ~0 on any input and otherwise rises monotonically.
 
 #: ~3 animation loops (atlas rows run 1010-1500 ms), so no state is ever a flicker.

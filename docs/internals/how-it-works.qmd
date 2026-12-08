@@ -109,6 +109,15 @@ The app is **ad-hoc signed and not notarized**. Notarization needs a paid Apple 
 
 The frozen app finds its sprites inside the bundle through the same `config.app_root()` as on Windows, and `--validate` checks that from the built app.
 
+To build it yourself on a Mac, install the free Xcode Command Line Tools once, then run the build task:
+
+```bash
+xcode-select --install
+pixi run -e build build-app
+```
+
+It freezes `dist/DeskPets.app`, runs the built app with `--validate`, checks the signature with `codesign --verify`, and zips it as `dist/DeskPets-<version>-macos-<chip>.zip`, printing the SHA-256 for `SHA256SUMS.txt`. The app icon, `packaging/DeskPets.icns`, is drawn from the waving frame of the atlas by `pixi run make-icons` and committed, so the build doesn't need Pillow.
+
 ### The Linux archive
 
 On Linux the frozen folder ships as a plain `.tar.gz` with a `.desktop` file for the application menu and for autostart. No installer, no root access, and nothing outside the folder you extract it to, apart from the settings in `~/.config/LC-pet-stat`. It needs the system's X11 and OpenGL libraries, which every graphical desktop already has.

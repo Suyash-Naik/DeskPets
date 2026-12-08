@@ -425,3 +425,25 @@ def test_gpu_and_battery_samples_are_plain_immutable_records() -> None:
     assert battery.plugged is True
     with pytest.raises(Exception):
         battery.percent = 10.0  # type: ignore[misc]
+
+
+# --- cross-platform sampling (macOS port) -------------------------------------------------------
+
+
+@pytest.mark.parametrize(("pressure", "expected"), [(None, 73.0), (0.0, 0.0), (50.0, 50.0)])
+def test_swap_gate_uses_os_memory_pressure_when_the_backend_has_one(
+        monkeypatch: pytest.MonkeyPatch, pressure: float | None, expected: float) -> None:
+    """macOS swap percent is high at rest (swap grows on demand); the backend's pressure level
+    replaces it. Everywhere else the backend returns None and psutil's number passes through."""
+    monkeypatch.setattr(tel.platform_seam, "memory_pressure_percent", lambda: pressure)
+    assert tel._TelemetryWorker._read_swap_pressure(None, 73.0) == expected  # type: ignore[arg-type]
+
+
+def test_disk_usage_path_is_a_real_directory_on_this_os() -> None:
+    """It was hard-coded to "C:/", which does not exist on macOS or Linux."""
+    from pathlib import Path
+
+    import psutil
+
+    assert Path(config.DISK_USAGE_PATH).is_dir()
+    assert 0.0 <= psutil.disk_usage(config.DISK_USAGE_PATH).percent <= 100.0
